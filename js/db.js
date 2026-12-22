@@ -7,6 +7,7 @@
 import Dexie from '../lib/dexie.mjs';
 import { ohneSitzplatz } from './util/raster.js';
 import { LEISTUNG } from './util/beobachtung.js';
+import { NOTEN_STANDARD } from './util/noten.js';
 
 export const db = new Dexie('sitzplan');
 
@@ -15,14 +16,16 @@ export const db = new Dexie('sitzplan');
 // In der Zeichenkette stehen nur Primärschlüssel + Felder, nach denen gesucht wird.
 // Alle weiteren Felder eines Objekts werden trotzdem gespeichert.
 //
-// Klasse      { id, name, fach, schuljahr, sortierung, raumId (oder null), schuleId (oder null) }
+// Klasse      { id, name, fach, schuljahr, sortierung, raumId (oder null), schuleId (oder null),
+//               noten (ab v17: eigene Gewichtung für den Notenvorschlag, siehe util/noten.js) }
 // Raum        { id, name, zeilen, spalten,
 //               felder: { "zeile-spalte": "sitz" | "pult" | "tafel" | "tuer" } }
 // Sitzplan    { id, klasseId, aktuell (1 = aktuell, 0 = alte Version), datum, bezeichnung,
 //               zuordnung: { "zeile-spalte": personId } }
 //               Alte Versionen enthalten zusätzlich zeilen, spalten, felder:
 //               das Raster des Raums, wie es beim Speichern war.
-// Person      { id, klasseId, vorname, nachname, foto (JPEG als Data-URL), notiz, farbe, archiviert }
+// Person      { id, klasseId, vorname, nachname, foto (JPEG als Data-URL), notiz, farbe, archiviert,
+//               noten: { "2026-sem1": 2, … } (ab v17: selbst festgelegte Noten je Schuljahr und Semester) }
 // Beobachtung { id, personId, klasseId, zeitpunkt, kategorie, wert, text }   (ab Phase 2)
 //               Leistungskontrollen zusätzlich: lkId, art, titel, bewertung   (ab v15)
 // Einstellung { schluessel, wert }
@@ -455,6 +458,38 @@ export async function ladeLeistungsArten() {
   return [...new Set(liste.map((b) => b.art))].sort((a, b) => a.localeCompare(b, 'de'));
 }
 
+// ============================ Noten ========================================
+//
+// Gewichtung für den Notenvorschlag: die eigene der Klasse, sonst die für alle Klassen.
+
+export async function ladeNotenEinstellung(klasse) {
+  return { ...NOTEN_STANDARD, ...(klasse.noten ?? await ladeEinstellung('notenStandard', {})) };
+}
+
+// fuerAlle: gilt ab jetzt für jede Klasse (eigene Gewichtungen anderer Klassen entfallen)
+export async function speichereNotenEinstellung(klasse, einst, fuerAlle) {
+  await db.transaction('rw', db.klassen, db.einstellungen, async () => {
+    if (fuerAlle) {
+      await speichereEinstellung('notenStandard', einst);
+      await db.klassen.toCollection().modify((k) => { delete k.noten; });
+    } else {
+      await db.klassen.update(klasse.id, { noten: einst });
+    }
+  });
+}
+
+// Speichert selbst festgelegte Noten. liste: [[personId, Note oder null], …], key: "2026-sem1"
+export async function speichereNoten(liste, key) {
+  await db.transaction('rw', db.personen, async () => {
+    for (const [id, note] of liste) {
+      await db.personen.where('id').equals(id).modify((p) => {
+        p.noten = { ...p.noten, [key]: note };
+        if (!note) delete p.noten[key];
+      });
+    }
+  });
+}
+
 // ============================ Schnellbuttons ===============================
 //
 // Die frei konfigurierbaren Knöpfe im Schnellmenü (gelten für alle Klassen).
@@ -545,7 +580,7 @@ export async function sortiereKlassen(ids) {
 
 // Diese Einstellungen gehören zu den Daten und wandern mit ins Backup.
 // Gerätebezogenes (PIN, letztes Backup, Ansicht) bleibt auf dem Gerät.
-const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher', 'semester2'];
+const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher', 'semester2', 'notenStandard'];
 
 export async function alleDatenLesen() {
   const einstellungen = (await db.einstellungen.toArray())

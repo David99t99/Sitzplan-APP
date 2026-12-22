@@ -5,7 +5,7 @@
 export const state = {
   klassen: [],          // alle Klassen (aus der Datenbank geladen)
   klasseId: null,       // die gerade geöffnete Klasse
-  ansicht: 'plan',      // 'plan' | 'uebersicht' | 'schueler' | 'stundenplan' | 'raum' | 'klasse' | 'person' | 'versionen'
+  ansicht: 'plan',      // 'plan' | 'uebersicht' | 'schueler' | 'stundenplan' | 'raum' | 'klasse' | 'person' | 'versionen' | 'noten'
   modus: 'unterricht',  // 'unterricht' (gesperrt) | 'bearbeiten'
   lehrersicht: true,    // true = Tafel unten (Blick vom Lehrertisch)
   auswahl: null,        // im Bearbeitungsmodus angetippte Person (id)
@@ -19,6 +19,8 @@ export const state = {
   filter: { zeitraum: 'semester', von: '', bis: '', kategorie: 'alle' },
   suche: '',            // Namenssuche in "SuS" und "Übersicht" (leer = alle zeigen)
   sortierung: { spalte: 'name', absteigend: false }, // Sortierung der Übersichtstabelle
+
+  notenZeit: null,      // Notenvorschlag: 'sem1' | 'sem2' | 'schuljahr' (null = laufendes Semester)
 
   // Ab Phase 3
   versionId: null,      // in der Versionsliste aufgeklappte Version
@@ -37,6 +39,11 @@ export const app = {
   neuZeichnen: async () => {},
   klasseWechseln: async () => {},
 };
+
+// Der Tag, auf den sich "Semester" und "Schuljahr" beziehen: heute
+export function bezugsTag() {
+  return new Date();
+}
 
 // Kleine Hilfsfunktion: die gerade geöffnete Klasse
 export function aktuelleKlasse() {

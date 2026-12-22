@@ -1,7 +1,7 @@
 // person.js – Verlauf einer Person: alle Beobachtungen chronologisch,
 // filterbar nach Zeitraum und Kategorie, mit Summen. Einträge bearbeiten, löschen, nachtragen.
 
-import { state, app } from '../state.js';
+import { state, app, bezugsTag } from '../state.js';
 import * as db from '../db.js';
 import { el, toast, zeigeDialog, feld, avatar, vollerName } from '../util/ui.js';
 import { icon } from '../util/icons.js';
@@ -21,7 +21,7 @@ export async function zeichnePerson(container) {
     db.ladeSchnellbuttons(),
   ]);
   const f = state.filter;
-  const grenzen = zeitraumGrenzen(f.zeitraum, new Date(), f.von, f.bis);
+  const grenzen = zeitraumGrenzen(f.zeitraum, bezugsTag(), f.von, f.bis);
   const imZeitraumListe = alle.filter((b) => imZeitraum(b, grenzen));
   const gefiltert = imZeitraumListe.filter((b) => f.kategorie === 'alle' || b.kategorie === f.kategorie);
   const s = summen(imZeitraumListe);

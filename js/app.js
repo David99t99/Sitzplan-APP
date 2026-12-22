@@ -14,6 +14,7 @@ import { zeichneSchueler } from './views/schueler.js';
 import { zeichneKlasse, neueKlasseDialog, backupErstellen, backupEinspielen } from './views/klasse.js';
 import { zeichneUebersicht } from './views/uebersicht.js';
 import { zeichnePerson } from './views/person.js';
+import { zeichneNoten } from './views/noten.js';
 import { zeichneVersionen } from './views/versionen.js';
 import { zeichneStundenplan, klasseJetzt } from './views/stundenplan.js';
 import { sperren, automatischSperren, jetztSperren } from './views/sperre.js';
@@ -30,6 +31,7 @@ const ANSICHTEN = [
   { id: 'raum', name: 'Räume', symbol: 'raum', zeichne: zeichneRaum },
   { id: 'klasse', name: 'Mehr', symbol: 'mehr', zeichne: zeichneKlasse },
   { id: 'person', name: 'Verlauf', zeichne: zeichnePerson, versteckt: true },
+  { id: 'noten', name: 'Notenvorschlag', zeichne: zeichneNoten, versteckt: true, breit: true },
   { id: 'versionen', name: 'Versionen', zeichne: zeichneVersionen, versteckt: true },
 ];
 
@@ -149,8 +151,8 @@ function zeichneNavi() {
   const navi = document.getElementById('navi');
   if (!aktuelleKlasse()) { navi.replaceChildren(); return; }
   // In versteckten Ansichten bleibt der Knopf markiert, von dem man gekommen ist
-  const aktiv = state.ansicht === 'person' ? state.zurueck
-    : state.ansicht === 'versionen' ? 'plan' : state.ansicht;
+  const seite = state.ansicht === 'person' ? state.zurueck : state.ansicht;
+  const aktiv = seite === 'versionen' ? 'plan' : seite === 'noten' ? 'uebersicht' : seite;
   navi.replaceChildren(...ANSICHTEN.filter((a) => !a.versteckt).map((a) => el('button', {
     class: 'navi-knopf' + (aktiv === a.id ? ' aktiv' : ''),
     'aria-current': aktiv === a.id ? 'page' : null,
@@ -165,6 +167,7 @@ async function klasseWechseln(id) {
   state.raumId = null; // in "Räume" zurück zur Liste: dort steht der Raum der neuen Klasse
   if (state.ansicht === 'person') state.ansicht = state.zurueck; // Verlauf gehört zur alten Klasse
   state.versionId = null;
+  state.notenZeit = null;
   await db.speichereEinstellung('letzteKlasse', id);
   await neuZeichnen();
 }
