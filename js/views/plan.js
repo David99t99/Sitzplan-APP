@@ -105,22 +105,23 @@ export async function zeichnePlan(container) {
   const gewaehlt = bearbeiten ? personNachId.get(state.auswahl) : null;
 
   // ---------- Kopfleiste: Modus ----------
-  // Zeile darunter: links die laufende Stunde bzw. Fach · Raum, dazu wie viele heute fehlen
-  // (Unterricht) oder die Anleitung (Bearbeiten), rechts "Ansicht drehen". Gleiche Höhe in
-  // beiden Modi, damit das Raster nicht springt.
-  const fehlen = personen.filter((p) => istAbwesend(heute.get(p.id))).length;
+  // Zeile darunter: links wie viele heute da sind ("24/27") und die laufende Stunde bzw.
+  // Fach · Raum (Unterricht) oder die Anleitung (Bearbeiten), rechts "Ansicht drehen".
+  // Gleiche Höhe in beiden Modi, damit das Raster nicht springt.
+  const abwesende = personen.filter((p) => istAbwesend(heute.get(p.id)));
+  const fehlen = abwesende.length;
   const ort = [klasse.fach, raum.name].filter(Boolean).join(' · ');
-  const abwesend = fehlen ? `${fehlen} abwesend` : '';
-  let info = [ort, abwesend].filter(Boolean).join(' · ');
-  if (gewaehlt) info = `${namen.get(gewaehlt.id)} ist markiert – jetzt den Platz antippen.`;
-  else if (bearbeiten) info = 'Person ziehen – oder antippen und dann den Platz antippen.';
+  const anleitung = gewaehlt
+    ? `${namen.get(gewaehlt.id)} ist markiert – jetzt den Platz antippen.`
+    : 'Person ziehen – oder antippen und dann den Platz antippen.';
   container.append(el('div', { class: 'plan-kopf' },
     el('div', { class: 'umschalter', role: 'group', 'aria-label': 'Modus' },
       modusKnopf('unterricht', 'unterricht', 'Unterricht'),
       modusKnopf('bearbeiten', 'stift', 'Bearbeiten'),
     ),
+    !bearbeiten && personen.length > 0 ? anwesenheit() : null,
     el('div', { class: 'plan-info' },
-      el('p', { class: 'unterzeile wachsen' + (gewaehlt ? ' akzent' : '') }, bearbeiten ? info : stundeInfo(schule, ort, abwesend, faecherHeute(klasse, stundenplan, faecher))),
+      el('p', { class: 'unterzeile wachsen' + (gewaehlt ? ' akzent' : '') }, bearbeiten ? anleitung : stundeInfo(schule, ort, faecherHeute(klasse, stundenplan, faecher))),
       luecken.length ? el('button', {
         class: 'knopf klein plan-knopf lange',
         title: 'Lange kein Mitarbeitseintrag',
@@ -201,6 +202,18 @@ export async function zeichnePlan(container) {
   }
 
   // ======================= Hilfsfunktionen ==================================
+
+  // Unterricht: Anwesende von allen SuS der Klasse, z. B. "24/27 anwesend" (am Handy nur "24/27").
+  // Zeigt man mit der Maus darauf, stehen die Namen der Abwesenden da.
+  function anwesenheit() {
+    const da = personen.length - fehlen;
+    return el('span', {
+      class: 'anwesenheit',
+      role: 'img',
+      title: fehlen ? 'Heute abwesend: ' + abwesende.map((p) => namen.get(p.id)).join(', ') : 'Heute sind alle anwesend',
+      'aria-label': `${da} von ${personen.length} SuS anwesend`,
+    }, icon('sus'), el('strong', { text: `${da}/${personen.length}` }), el('span', { class: 'nur-breit', text: 'anwesend' }));
+  }
 
   // Unterricht: Mitarbeit ✓ für alle, die heute nicht als abwesend eingetragen sind (auch ohne Platz).
   // Wer in dieser Stunde schon ein ✓ hat, bekommt kein zweites – so schadet doppeltes Antippen nicht.

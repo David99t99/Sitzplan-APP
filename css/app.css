@@ -418,13 +418,27 @@ h3 {
 
 /* Kopf des Sitzplans: Umschalter, darunter eine Zeile mit Fach · Raum (links)
    und "Ansicht drehen" (rechts). Im Querformat am Handy stehen beide nebeneinander. */
-.plan-kopf { display: flex; flex-direction: column; gap: 4px; margin-bottom: -6px; }
+/* Am Handy zwei Zeilen: Umschalter + Anwesende, darunter .plan-info. Am Laptop alles in einer Zeile. */
+.plan-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: -6px; }
+.plan-kopf .umschalter { flex: 1 1 0; }
+.plan-kopf .plan-info { flex: 1 0 100%; min-width: 0; container: plan-info / inline-size; }
 .plan-info { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+/* Ist neben der Stunde wenig Platz, zeigen die Knöpfe nur Symbol und Zahl, sonst würden sie die Stunde überdecken */
+@container plan-info (max-width: 780px) { .plan-knopf .nur-breit { display: none; } }
+@container plan-info (max-width: 540px) { .plan-info > .knopf.leise { min-width: 44px; } .plan-info .sicht-text { display: none; } }
+@container plan-info (max-width: 640px) {
+  .alle-passt .nur-breit { display: none; }
+  .alle-wort::first-letter { text-transform: uppercase; }
+}
+/* Anwesende heute, z. B. "24/27 anwesend" (Unterricht) */
+.anwesenheit { flex: none; display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--leise); font-size: .9rem; white-space: nowrap; }
+.anwesenheit .icon { width: 1.2em; height: 1.2em; }
+.anwesenheit strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 /* "✓ Mitarbeit für alle" im Blau des ✓; am Handy nur "✓ Alle" */
 .knopf.alle-passt { flex: none; color: var(--akzent); }
 .alle-wort { display: inline-block; }
 @media (max-width: 999px) {
-  .alle-passt .nur-breit, .plan-knopf .nur-breit { display: none; }
+  .alle-passt .nur-breit, .anwesenheit .nur-breit, .plan-knopf .nur-breit { display: none; }
   .alle-wort::first-letter { text-transform: uppercase; }
 }
 /* Am Handy nur das Symbol zum Drehen, damit die Stunde und "✓ Alle" daneben Platz haben */
@@ -854,7 +868,7 @@ select {
   .navi-knopf { min-height: 44px; flex-direction: row; gap: 4px; font-size: .85rem; }
   .navi-symbol { width: 36px; }
   .ansicht { padding-top: 8px; gap: 8px; }
-  .plan-kopf { flex-direction: row; align-items: center; gap: 12px; margin-bottom: 0; }
+  .plan-kopf { flex-wrap: nowrap; gap: 12px; margin-bottom: 0; }
   .plan-kopf .umschalter { flex: 0 0 300px; }
   .plan-kopf .plan-info { flex: 1; min-width: 0; }
 }
@@ -893,8 +907,9 @@ select {
 
   /* Sitzplan: darf breiter werden, Kopf in einer Zeile */
   .ansicht-plan { max-width: 1400px; }
-  .plan-kopf { flex-direction: row; align-items: center; gap: 16px; margin-bottom: 0; }
+  .plan-kopf { flex-wrap: nowrap; gap: 16px; margin-bottom: 0; }
   .plan-kopf .umschalter { flex: 0 0 320px; }
+  @media (max-width: 1199px) { .plan-kopf .umschalter { flex-basis: 260px; } .anwesenheit .nur-breit { display: none; } }
   .plan-kopf .plan-info { flex: 1; min-width: 0; }
 
   /* Raster links, Spalte rechts (280 px wie SEITE in plan.js) */
@@ -1571,7 +1586,7 @@ body.gesperrt #kopf, body.gesperrt #inhalt, body.gesperrt #navi { visibility: hi
 .stunde-zeit { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .stunde-info .icon { color: var(--akzent); width: 1.1em; height: 1.1em; }
 .stunde-info strong { color: var(--text); white-space: nowrap; }
-.stunde-ort, .stunde-zusatz { white-space: nowrap; }
+.stunde-ort { white-space: nowrap; }
 /* Fortschrittsbalken: so viel der Stunde ist schon vorbei */
 .stunde-balken {
   flex-basis: 100%;

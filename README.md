@@ -24,6 +24,8 @@ Alle Daten bleiben **nur auf dem Gerät** (IndexedDB). Kein Server, keine Cloud,
   abwesend eingetragen sind, ein blaues ✓ (mit „Rückgängig“). Wer in dieser Stunde schon ein ✓ hat, bekommt kein zweites.
 - v17: Semestergrenze einstellbar, Notenvorschlag, Schuljahreswechsel mit Archiv, Hinweis auf SuS ohne Mitarbeitseintrag,
   zufällig aufrufen. Siehe die Abschnitte unten.
+- v18: Im Unterrichtsmodus steht oben immer, wie viele SuS heute da sind, z. B. „24/27 anwesend“ (Anwesende / alle SuS der
+  Klasse). Mit der Maus darauf zeigen: Namen der Abwesenden.
 
 ## Projektstruktur
 
@@ -250,7 +252,7 @@ auf dem Gerät löschen und ein Backup einspielen. Deshalb: Backup machen, bevor
 ## Updates einspielen
 
 1. Code ändern.
-2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v17';` erhöhen (v18, v19 …).
+2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v18';` erhöhen (v19, v20 …).
    Diese Nummer wird in der App oben rechts angezeigt – so siehst du, ob das Update angekommen ist.
    Neue Dateien zusätzlich in die Liste `DATEIEN` eintragen.
 3. Hochladen / pushen.
