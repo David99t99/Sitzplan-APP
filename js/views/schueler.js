@@ -6,6 +6,7 @@ import * as db from '../db.js';
 import { el, toast, tipp, zeigeDialog, bestaetigen, feld, avatar, vollerName } from '../util/ui.js';
 import { icon } from '../util/icons.js';
 import { sitzplaetze } from '../util/raster.js';
+import { suchfeld } from '../util/suche.js';
 import { fotoVerkleinern } from '../util/foto.js';
 
 export async function zeichneSchueler(container) {
@@ -48,9 +49,21 @@ export async function zeichneSchueler(container) {
       () => { state.ansicht = 'plan'; state.modus = 'bearbeiten'; app.neuZeichnen(); }));
   }
 
+  const zeilen = new Map(personen.map((p) => [p, zeile(p)]));
+  const suche = suchfeld({
+    zeilen, wert: state.suche,
+    onSuche: (text) => { state.suche = text; },
+    onEnter: personBearbeiten,
+  });
+
   container.append(
+    suche.element,
     el('p', { class: 'unterzeile', text: `${personen.length} Schülerinnen und Schüler` }),
-    el('ul', { class: 'liste' }, personen.map((p) => el('li', {},
+    el('ul', { class: 'liste' }, [...zeilen.values()]),
+  );
+
+  function zeile(p) {
+    return el('li', {},
       el('button', { class: 'zeile', onclick: () => personBearbeiten(p) },
         avatar(p),
         el('span', { class: 'zeile-text' },
@@ -60,8 +73,8 @@ export async function zeichneSchueler(container) {
         hatPlaetze && !besetzt.has(p.id) ? el('span', { class: 'etikett', text: 'ohne Platz' }) : null,
         el('span', { class: 'pfeil' }, icon('rechts')),
       ),
-    ))),
-  );
+    );
+  }
 }
 
 // Dialog zum Anlegen (person = null) oder Bearbeiten einer Person

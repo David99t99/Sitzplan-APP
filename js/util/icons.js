@@ -35,6 +35,7 @@ const SYMBOLE = {
   links: '<path d="M14.5 5l-7 7 7 7"/>',
   rechts: '<path d="M9.5 5l7 7-7 7"/>',
   unten: '<path d="M5 9l7 7 7-7"/>',
+  lupe: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/>',
   haken: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   herunter: '<path d="M12 4v11.5M7 11l5 5 5-5M4.5 20h15"/>',
   hinauf: '<path d="M12 16V4.5M7 9l5-5 5 5M4.5 20h15"/>',

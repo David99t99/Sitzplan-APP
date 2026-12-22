@@ -26,6 +26,7 @@ import { ziehbarMachen, warGeradeGezogen } from '../util/ziehen.js';
 import { zeitraumGrenzen, istAbwesend, istPasst, ABWESEND, LEISTUNG } from '../util/beobachtung.js';
 import { oeffneSchnellmenue } from './schnellmenue.js';
 import { versionSpeichernDialog } from './versionen.js';
+import { stundenBeginn } from '../util/zeit.js';
 import { stundeInfo, faecherHeute } from './stundenplan.js';
 
 const LUECKE = 5;    // Abstand zwischen den Feldern in px (muss zu --luecke in app.css passen)
@@ -113,6 +114,7 @@ export async function zeichnePlan(container) {
     ),
     el('div', { class: 'plan-info' },
       el('p', { class: 'unterzeile wachsen' + (gewaehlt ? ' akzent' : '') }, bearbeiten ? info : stundeInfo(schule, ort, abwesend, faecherHeute(klasse, stundenplan, faecher))),
+      !bearbeiten && personen.length > 0 ? alleKnopf() : null,
       sichtKnopf(),
     ),
   ));
@@ -180,6 +182,47 @@ export async function zeichnePlan(container) {
   }
 
   // ======================= Hilfsfunktionen ==================================
+
+  // Unterricht: Mitarbeit ✓ für alle, die heute nicht als abwesend eingetragen sind (auch ohne Platz).
+  // Wer in dieser Stunde schon ein ✓ hat, bekommt kein zweites – so schadet doppeltes Antippen nicht.
+  // "Diese Stunde" wie im Schnellmenü: laut Stundenzeiten der Schule, sonst der ganze Tag.
+  function alleKnopf() {
+    return el('button', {
+      class: 'knopf klein alle-passt',
+      title: 'Mitarbeit ✓ für alle Anwesenden eintragen',
+      'aria-label': 'Mitarbeit ✓ für alle Anwesenden eintragen',
+      onclick: async (e) => {
+        e.currentTarget.disabled = true; // bis neu gezeichnet ist
+        await alleAnwesendenPasst();
+      },
+    }, icon('haken'), el('span', {}, el('span', { class: 'nur-breit', text: 'Mitarbeit für ' }), el('span', { class: 'alle-wort', text: 'alle' })));
+  }
+
+  async function alleAnwesendenPasst() {
+    const beginn = schule ? stundenBeginn(schule.stunden) : null;
+    const hatSchon = (b) => istPasst(b) && (!beginn || new Date(b.zeitpunkt) >= beginn);
+    const anwesend = personen.filter((p) => !istAbwesend(heute.get(p.id)));
+    const offen = anwesend.filter((p) => !(heute.get(p.id) || []).some(hatSchon));
+    if (offen.length === 0) {
+      await app.neuZeichnen();
+      toast(anwesend.length === 0 ? 'Heute sind alle als abwesend eingetragen.'
+        : `Alle Anwesenden haben ${beginn ? 'in dieser Stunde' : 'heute'} schon ein ✓.`, { dauer: 3500 });
+      return;
+    }
+    const neu = await db.legeBeobachtungFuerMehrereAn({
+      personIds: offen.map((p) => p.id), klasseId: klasse.id, kategorie: 'mitarbeit', wert: 0,
+    });
+    await app.neuZeichnen();
+    toast(`Mitarbeit ✓ für ${neu.length} SuS eingetragen` + (fehlen ? ` (${fehlen} abwesend)` : ''), {
+      knopf: 'Rückgängig',
+      dauer: 8000,
+      aktion: async () => {
+        await db.loescheBeobachtungen(neu.map((b) => b.id));
+        await app.neuZeichnen();
+        toast('Einträge entfernt.');
+      },
+    });
+  }
 
   // Bearbeiten: drei Aktionen und die Leiste "Ohne Platz"
   function seiteBearbeiten() {
@@ -394,13 +437,13 @@ export function sichtKnopf(nurSymbol = false) {
   return el('button', {
     class: nurSymbol ? 'knopf rund' : 'knopf klein leise',
     title: 'Ansicht um 180° drehen',
-    'aria-label': nurSymbol ? 'Ansicht um 180° drehen' : null,
+    'aria-label': 'Ansicht um 180° drehen',
     onclick: async () => {
       state.lehrersicht = !state.lehrersicht;
       await db.speichereEinstellung('lehrersicht', state.lehrersicht);
       app.neuZeichnen();
     },
-  }, icon('drehen'), nurSymbol ? null : (state.lehrersicht ? 'Lehrersicht' : 'Schülersicht'));
+  }, icon('drehen'), nurSymbol ? null : el('span', { class: 'sicht-text', text: state.lehrersicht ? 'Lehrersicht' : 'Schülersicht' }));
 }
 
 // Wie groß darf ein Feld sein, damit das Raster in die Breite passt?
