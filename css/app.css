@@ -27,6 +27,7 @@
   --negativ-hell: #fde8e6;
   --neutral: #6b7280;
   --gefahr: #c62828;
+  --lange: #b45309;          /* lange kein Mitarbeitseintrag */
 
   /* Raum */
   --sitz: #e6e9ef;
@@ -68,6 +69,7 @@
     --negativ-hell: #3a1a18;
     --neutral: #8b93a1;
     --gefahr: #d23b36;
+    --lange: #f5a742;
 
     --sitz: #1d2128;
     --sitz-rand: #414956;
@@ -422,7 +424,7 @@ h3 {
 .knopf.alle-passt { flex: none; color: var(--akzent); }
 .alle-wort { display: inline-block; }
 @media (max-width: 999px) {
-  .alle-passt .nur-breit { display: none; }
+  .alle-passt .nur-breit, .plan-knopf .nur-breit { display: none; }
   .alle-wort::first-letter { text-transform: uppercase; }
 }
 /* Am Handy nur das Symbol zum Drehen, damit die Stunde und "✓ Alle" daneben Platz haben */
@@ -1185,6 +1187,22 @@ select {
   .lk-felder > :nth-child(2) { grid-column: 1 / -1; order: 1; }
 }
 
+/* ------------------------------------------------------------ Notenvorschlag */
+.tabelle .noten-kopf { text-align: center; }
+.noten-kopf small { display: block; font-weight: 500; }
+.tabelle.noten tbody tr { cursor: default; }
+.tabelle.noten tbody .name-spalte { cursor: pointer; }
+.tabelle td.vorschlag { font-weight: 700; font-size: 1.1rem; }
+.eigene-note { width: 72px; min-height: 44px; padding: 4px 8px; font-weight: 700; }
+.eigene-note.anders { border-color: var(--akzent); background-color: var(--akzent-hell); }
+/* Dialog "Gewichtung" */
+.gewichte { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 4px 24px; }
+.gewicht { display: flex; align-items: center; gap: 10px; min-height: 46px; font-weight: 600; }
+.gewicht input { flex: none; width: 5.5em; min-height: 40px; padding: 6px 10px; text-align: center; }
+.gewicht .anteil { flex: none; width: 4.2em; color: var(--leise); font-variant-numeric: tabular-nums; }
+.feld-reihe.drei { grid-template-columns: repeat(3, 1fr); }
+.feld-reihe.vier { grid-template-columns: repeat(4, 1fr); }
+
 /* ------------------------------------------------------------ Namen suchen (util/suche.js) */
 .suche { display: flex; flex-direction: column; gap: 8px; }
 .suche-feld { position: relative; }
@@ -1571,3 +1589,18 @@ body.gesperrt #kopf, body.gesperrt #inhalt, body.gesperrt #navi { visibility: hi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------ Schuljahreswechsel und Archiv */
+.lk-liste.kurz { max-height: max(160px, calc(90dvh - 470px)); }
+.lk-person input[type="checkbox"] { width: 22px; min-height: 0; height: 22px; padding: 0; accent-color: var(--akzent); }
+
+/* ------------------------------------------------------------ Aufrufen, lange kein Eintrag */
+.plan-knopf { flex: none; }
+.plan-knopf.lange, .lange-marke { color: var(--lange); }
+.lange-marke { position: absolute; right: 3px; bottom: 3px; display: flex; pointer-events: none; }
+.zelle .lange-marke .icon { width: max(12px, calc(var(--zelle) * .17)); height: max(12px, calc(var(--zelle) * .17)); stroke-width: 2.6; }
+.dialog.aufruf { width: min(94vw, 420px); }
+.aufruf-inhalt { display: flex; flex-direction: column; gap: 18px; }
+.aufruf-person { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.aufruf-person .avatar { width: 170px; }
+.aufruf-person strong { font-size: 1.7rem; line-height: 1.2; }

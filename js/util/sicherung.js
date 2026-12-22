@@ -123,6 +123,6 @@ export async function csvEintraege(klasse, beobachtungen, personen, schnellbutto
 }
 
 // Die Übersichtstabelle (eine Zeile pro Person)
-export async function csvUebersicht(klasse, kopf, zeilen) {
-  return dateiAusgeben(dateiname(klasse, 'Uebersicht'), csv([kopf, ...zeilen]), 'text/csv');
+export async function csvUebersicht(klasse, kopf, zeilen, art = 'Uebersicht') {
+  return dateiAusgeben(dateiname(klasse, art), csv([kopf, ...zeilen]), 'text/csv');
 }

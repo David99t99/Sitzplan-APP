@@ -6,6 +6,7 @@ import { state, app, aktuelleKlasse } from './state.js';
 import * as db from './db.js';
 import { el, toast } from './util/ui.js';
 import { icon } from './util/icons.js';
+import { setzeSemester2 } from './util/beobachtung.js';
 import { sortierbarMachen, warGeradeGezogen } from './util/ziehen.js';
 import { zeichnePlan } from './views/plan.js';
 import { zeichneRaum } from './views/raum.js';
@@ -13,6 +14,8 @@ import { zeichneSchueler } from './views/schueler.js';
 import { zeichneKlasse, neueKlasseDialog, backupErstellen, backupEinspielen } from './views/klasse.js';
 import { zeichneUebersicht } from './views/uebersicht.js';
 import { zeichnePerson } from './views/person.js';
+import { klassenNeuLaden, archivKarte, archivHinweis } from './views/schuljahr.js';
+import { zeichneNoten } from './views/noten.js';
 import { zeichneVersionen } from './views/versionen.js';
 import { zeichneStundenplan, klasseJetzt } from './views/stundenplan.js';
 import { sperren, automatischSperren, jetztSperren } from './views/sperre.js';
@@ -29,6 +32,7 @@ const ANSICHTEN = [
   { id: 'raum', name: 'Räume', symbol: 'raum', zeichne: zeichneRaum },
   { id: 'klasse', name: 'Mehr', symbol: 'mehr', zeichne: zeichneKlasse },
   { id: 'person', name: 'Verlauf', zeichne: zeichnePerson, versteckt: true },
+  { id: 'noten', name: 'Notenvorschlag', zeichne: zeichneNoten, versteckt: true, breit: true },
   { id: 'versionen', name: 'Versionen', zeichne: zeichneVersionen, versteckt: true },
 ];
 
@@ -50,6 +54,7 @@ async function neuZeichnen() {
   if (!aktuelleKlasse()) {
     zeichneWillkommen(neu);
   } else {
+    if (aktuelleKlasse().archiviert) neu.append(archivHinweis(aktuelleKlasse()));
     await ansicht.zeichne(neu);
   }
 
@@ -104,10 +109,13 @@ function zeichneKopf() {
       onclick: () => { if (!warGeradeGezogen()) klasseWechseln(k.id); },
     });
   });
+  // Eine Klasse aus dem Archiv hat nur einen Tab, solange sie geöffnet ist
+  const offen = aktuelleKlasse();
+  if (offen?.archiviert) tabs.push(el('button', { class: 'tab aktiv archiviert' }, `${offen.name} (Archiv)`));
   tabs.push(el('button', { class: 'tab plus', 'aria-label': 'Neue Klasse', title: 'Neue Klasse', onclick: neueKlasseDialog }, icon('plus')));
 
   const leiste = el('div', { class: 'tabs' }, tabs);
-  sortierbarMachen(leiste, '.tab:not(.plus)', (neu) => {
+  sortierbarMachen(leiste, '.tab:not(.plus, .archiviert)', (neu) => {
     // Die Leiste steht schon richtig. state.klassen sofort nachziehen (falls gleich
     // darauf neu gezeichnet wird), dann speichern.
     const ids = neu.map((tab) => tab.dataset.id);
@@ -148,8 +156,8 @@ function zeichneNavi() {
   const navi = document.getElementById('navi');
   if (!aktuelleKlasse()) { navi.replaceChildren(); return; }
   // In versteckten Ansichten bleibt der Knopf markiert, von dem man gekommen ist
-  const aktiv = state.ansicht === 'person' ? state.zurueck
-    : state.ansicht === 'versionen' ? 'plan' : state.ansicht;
+  const seite = state.ansicht === 'person' ? state.zurueck : state.ansicht;
+  const aktiv = seite === 'versionen' ? 'plan' : seite === 'noten' ? 'uebersicht' : seite;
   navi.replaceChildren(...ANSICHTEN.filter((a) => !a.versteckt).map((a) => el('button', {
     class: 'navi-knopf' + (aktiv === a.id ? ' aktiv' : ''),
     'aria-current': aktiv === a.id ? 'page' : null,
@@ -158,12 +166,18 @@ function zeichneNavi() {
 }
 
 async function klasseWechseln(id) {
+  const warArchiv = aktuelleKlasse()?.archiviert;
   state.klasseId = id;
   state.suche = '';
   state.auswahl = null;
   state.raumId = null; // in "Räume" zurück zur Liste: dort steht der Raum der neuen Klasse
   if (state.ansicht === 'person') state.ansicht = state.zurueck; // Verlauf gehört zur alten Klasse
   state.versionId = null;
+  state.notenZeit = null;
+  // Archiv: gleich das ganze Schuljahr zeigen, danach wieder das laufende Semester
+  const istArchiv = aktuelleKlasse()?.archiviert;
+  if (istArchiv) state.filter.zeitraum = 'schuljahr';
+  else if (warArchiv) state.filter.zeitraum = 'semester';
   await db.speichereEinstellung('letzteKlasse', id);
   await neuZeichnen();
 }
@@ -257,6 +271,9 @@ function zeichneWillkommen(container) {
     el('p', { class: 'hinweis', text: 'Schon Daten auf einem anderen Gerät? Dort unter „Mehr“ ein Backup erstellen und hier einspielen.' }),
     el('button', { class: 'knopf breit', onclick: backupEinspielen }, icon('hinauf'), 'Backup einspielen'),
   ));
+  // Alle Klassen archiviert? Dann hier der Weg zurück ("Mehr" gibt es ohne Klasse nicht)
+  const archiv = archivKarte();
+  if (archiv) container.append(archiv);
 }
 
 // ---------------------------------------------------------------------------
@@ -266,7 +283,8 @@ async function start() {
   await sperren();          // PIN abfragen (nur wenn eine gesetzt ist)
   automatischSperren();     // nach einer Pause im Hintergrund wieder sperren
 
-  state.klassen = await db.ladeKlassen();
+  setzeSemester2(await db.ladeEinstellung('semester2'));
+  await klassenNeuLaden();
   state.schulen = await db.ladeSchulen();
   const letzte = await db.ladeEinstellung('letzteKlasse');
   state.klasseId = state.klassen.some((k) => k.id === letzte) ? letzte : (state.klassen[0]?.id ?? null);

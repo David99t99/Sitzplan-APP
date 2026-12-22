@@ -22,6 +22,8 @@ Alle Daten bleiben **nur auf dem Gerät** (IndexedDB). Kein Server, keine Cloud,
 - v16: Namen suchen (Suchfeld in „SuS“, in der „Übersicht“ und beim Eintragen einer Leistungskontrolle) und
   „✓ Mitarbeit für alle“ (am Handy „✓ Alle“) oben im Sitzplan: gibt im Unterrichtsmodus allen, die heute nicht als
   abwesend eingetragen sind, ein blaues ✓ (mit „Rückgängig“). Wer in dieser Stunde schon ein ✓ hat, bekommt kein zweites.
+- v17: Semestergrenze einstellbar, Notenvorschlag, Schuljahreswechsel mit Archiv, Hinweis auf SuS ohne Mitarbeitseintrag,
+  zufällig aufrufen. Siehe die Abschnitte unten.
 
 ## Projektstruktur
 
@@ -42,6 +44,7 @@ js/util/ui.js           Helfer: Elemente bauen, Dialoge, Sicherheitsfragen, Meld
 js/util/icons.js        Symbole als SVG (überall gleich, statt Emojis)
 js/util/beobachtung.js  Kategorien, Zeiträume (Heute … Schuljahr), Summen, Datumsformat
 js/util/suche.js        Namen suchen: Suchfeld, das eine Liste filtert
+js/util/noten.js        Notenvorschlag berechnen (Bewertungen -> Noten, Gewichtung)
 js/util/datei.js        Datei speichern (Laptop: Download, iPhone: Teilen) und Datei wählen
 js/util/sicherung.js    Backup (JSON), Prüfen beim Import, CSV, Backup-Erinnerung
 js/util/autobackup.js   Automatisches Backup in einen Ordner am Laptop (Edge/Chrome)
@@ -55,6 +58,9 @@ js/views/schnellmenue.js  Schnellmenü im Unterrichtsmodus
 js/views/person.js      Verlauf einer Person (+ Filterleiste, Eintrag-Dialog)
 js/views/uebersicht.js  Klassenübersicht (Tabelle) + CSV-Export
 js/views/leistung.js    Dialog "Leistungskontrolle eintragen/bearbeiten"
+js/views/noten.js       Notenvorschlag (Tabelle, eigene Note, Dialog "Gewichtung")
+js/views/schuljahr.js   Schuljahreswechsel und Archiv
+js/views/aufrufen.js    Zufällig aufrufen, Liste "Lange kein Mitarbeitseintrag"
 js/views/versionen.js   Frühere Sitzordnungen
 js/views/sperre.js      PIN-Sperre (Sperrbildschirm, Einstellungen)
 ```
@@ -175,6 +181,37 @@ In der „Übersicht“ oben rechts „Leistungskontrolle eintragen“ wählen:
   Im Sitzplan erscheinen sie nicht (keine Zähler am Platz).
 - Leistungskontrollen sind im Backup und in beiden CSV-Dateien enthalten.
 
+## Semester und Notenvorschlag
+
+**Semester:** Unter „Mehr“ → „Semester“ steht, wann das 2. Semester beginnt. Vorgeschlagen ist der Montag nach den
+Tiroler Semesterferien (2027: 22. Februar). In Übersicht und Verlauf gibt es „1. Semester“ und „2. Semester“ als Zeitraum.
+
+**Notenvorschlag:** „Übersicht“ → „Notenvorschlag“, oben 1. Semester, 2. Semester oder ganzes Schuljahr wählen.
+
+- Jeder Mitarbeitseintrag und jede Bewertung wird in eine Note übersetzt, pro Bereich (Mitarbeit, Test, Heftkontrolle …)
+  gemittelt und nach Gewicht zusammengezählt. Fehlt jemandem ein Bereich, zählen die anderen entsprechend mehr.
+- Erkannt werden `2`, `2+`, `2-`, `1-2`, `2,5`, `18/24`, `85 %`, `+`, `~`, `-` und „Gut“. Alles andere (z. B. „nicht abgegeben“,
+  auch `2/3`, weil das eine Zwischennote oder Punkte sein kann) zählt nicht mit und steht unter der Tabelle.
+- „Gewichtung“: wie stark jeder Bereich zählt, welche Note + / ✓ / − bedeuten (Vorgabe 1 / 3 / 5), ob „Mitarbeit für alle“ und
+  Schnellbuttons mitzählen, und der Notenschlüssel für Punkte. Gilt für diese Klasse oder auf Wunsch für alle.
+- **Verhalten zählt nie mit**, es darf nicht in die Leistungsbeurteilung einfließen (§ 18 Abs. 5 SchUG).
+- In „Deine Note“ legst du die Note selbst fest. Weicht sie vom Vorschlag ab, ist das Feld blau.
+
+## Schuljahreswechsel und Archiv
+
+„Mehr“ → „Ins neue Schuljahr“ legt aus der geöffneten Klasse eine neue an (z. B. 3a → 4a) und übernimmt die angehakten SuS mit
+Fotos und Notizen, auf Wunsch auch Raum und Sitzordnung. Die alte Klasse kommt mit allen Einträgen und Noten ins Archiv:
+ohne Tab und nicht im Stundenplan, aber unter „Mehr“ → „Archiv“ jederzeit anzusehen oder zurückzuholen. Das Archiv ist im Backup enthalten.
+
+## Aufrufen und „ohne Eintrag“
+
+Im Sitzplan (Unterricht) oben:
+
+- **Aufrufen** wählt zufällig jemanden, der heute nicht abwesend ist. Wer schon öfter dran war, kommt seltener.
+  „Jemand anderen“ überspringt die Person, ohne dass es für sie zählt.
+- **… ohne Eintrag** erscheint, wenn jemand seit 3 Unterrichtswochen (einstellbar unter „Mehr“) kein eigenes +, ✓ oder − hat.
+  Am Platz steht dann eine kleine Uhr. „Mitarbeit für alle“ zählt dabei nicht, Wochen ohne Einträge (Ferien) auch nicht.
+
 ## Datensicherung und Übertragung
 
 **Wo liegen die Daten?** In einer Datenbank des Browsers (IndexedDB), nicht im Cache. „Cache leeren“
@@ -213,7 +250,7 @@ auf dem Gerät löschen und ein Backup einspielen. Deshalb: Backup machen, bevor
 ## Updates einspielen
 
 1. Code ändern.
-2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v16';` erhöhen (v17, v18 …).
+2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v17';` erhöhen (v18, v19 …).
    Diese Nummer wird in der App oben rechts angezeigt – so siehst du, ob das Update angekommen ist.
    Neue Dateien zusätzlich in die Liste `DATEIEN` eintragen.
 3. Hochladen / pushen.

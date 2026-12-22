@@ -3,7 +3,7 @@
 // Hilfreich für die Leistungsbeurteilung. Spaltenköpfe antippen = sortieren,
 // Zeile antippen = Verlauf der Person, Bewertung antippen = Leistungskontrolle bearbeiten.
 
-import { state, app, aktuelleKlasse } from '../state.js';
+import { state, app, aktuelleKlasse, bezugsTag } from '../state.js';
 import * as db from '../db.js';
 import { el, tipp, avatar } from '../util/ui.js';
 import { icon } from '../util/icons.js';
@@ -16,7 +16,7 @@ import { leistungDialog } from './leistung.js';
 export async function zeichneUebersicht(container) {
   const klasse = aktuelleKlasse();
   const f = state.filter;
-  const { ab, bis } = zeitraumGrenzen(f.zeitraum, new Date(), f.von, f.bis);
+  const { ab, bis } = zeitraumGrenzen(f.zeitraum, bezugsTag(), f.von, f.bis);
   const [personen, beobachtungen, alleButtons] = await Promise.all([
     db.ladePersonen(klasse.id),
     db.ladeBeobachtungenKlasse(klasse.id, ab, bis),
@@ -150,6 +150,10 @@ export async function zeichneUebersicht(container) {
         class: 'knopf klein primaer',
         onclick: async () => { if (await leistungDialog({ klasseId: klasse.id })) app.neuZeichnen(); },
       }, icon('plus'), 'Leistungskontrolle eintragen'),
+      el('button', {
+        class: 'knopf klein',
+        onclick: () => { state.ansicht = 'noten'; app.neuZeichnen(); },
+      }, icon('klasse'), 'Notenvorschlag'),
     ),
     suche.element,
     el('div', { class: 'tabelle-huelle', dataset: { scroll: 'uebersicht' } },

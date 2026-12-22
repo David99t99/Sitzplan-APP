@@ -6,10 +6,11 @@ import { state, app, aktuelleKlasse } from '../state.js';
 import * as db from '../db.js';
 import { el, toast, zeigeDialog, bestaetigen, feld, kartenKopf } from '../util/ui.js';
 import { icon } from '../util/icons.js';
-import { datumText } from '../util/beobachtung.js';
+import { datumText, schuljahrVon, schuljahrText, semester2Beginn, setzeSemester2 } from '../util/beobachtung.js';
 import { backupExportieren, backupPruefen, backupErinnerung } from '../util/sicherung.js';
 import { dateiWaehlen } from '../util/datei.js';
 import * as autobackup from '../util/autobackup.js';
+import { klassenNeuLaden, schuljahrKarte, archivKarte } from './schuljahr.js';
 import { pinKarte } from './sperre.js';
 
 // Die Ansicht "Mehr" in der unteren Navigation
@@ -48,7 +49,7 @@ export async function zeichneKlasse(container) {
       }, 'Raum ändern', icon('rechts')),
     ),
     // Reihenfolge der Tabs oben
-    state.klassen.length > 1 ? el('div', { class: 'leiste' },
+    state.klassen.length > 1 && !klasse.archiviert ? el('div', { class: 'leiste' },
       el('span', { class: 'hinweis wachsen', text: 'Position in der Leiste oben (oder den Tab oben gedrückt halten und ziehen)' }),
       el('button', { type: 'button', class: 'knopf rund', 'aria-label': 'nach links', onclick: () => verschieben(-1) }, icon('links')),
       el('button', { type: 'button', class: 'knopf rund', 'aria-label': 'nach rechts', onclick: () => verschieben(1) }, icon('rechts')),
@@ -73,7 +74,7 @@ export async function zeichneKlasse(container) {
           knopf: 'Endgültig löschen', gefahr: true,
         })) return;
         await db.loescheKlasse(klasse.id);
-        state.klassen = await db.ladeKlassen();
+        await klassenNeuLaden();
         state.klasseId = state.klassen[0]?.id ?? null;
         state.ansicht = 'plan';
         await db.speichereEinstellung('letzteKlasse', state.klasseId);
@@ -84,18 +85,22 @@ export async function zeichneKlasse(container) {
   );
 
   // Oben, was nur DIESE Klasse betrifft – darunter, was für die ganze App gilt
-  container.append(
+  container.append(...[
     el('h3', { class: 'abschnitt-titel', text: `Klasse „${klasse.name}“` }),
     formular,
+    klasse.archiviert ? null : schuljahrKarte(klasse),
     el('h3', { class: 'abschnitt-titel', text: 'Für alle Klassen' }),
+    archivKarte(),
+    await semesterKarte(),
     await sicherungKarte(),
     await autoBackupKarte(),
+    await lueckenKarte(),
     await schnellbuttonsKarte(),
     await pinKarte(app.neuZeichnen),
     await speicherInfo(),
     el('h3', { class: 'abschnitt-titel', text: 'Gefahrenbereich' }),
     loeschen,
-  );
+  ].filter(Boolean));
 }
 
 // Datensicherung: Backup erstellen/einspielen, Erinnerung einstellen
@@ -258,6 +263,23 @@ export async function backupEinspielen() {
   location.reload(); // App mit den neuen Daten neu starten
 }
 
+// Ab wann markiert der Sitzplan, wer lange keinen Mitarbeitseintrag hatte?
+async function lueckenKarte() {
+  const wahl = el('select', {
+    onchange: async (e) => {
+      await db.speichereEinstellung('lueckeWochen', Number(e.target.value));
+      toast('Gespeichert.');
+    },
+  }, [[2, 'nach 2 Unterrichtswochen'], [3, 'nach 3 Unterrichtswochen'], [4, 'nach 4 Unterrichtswochen'],
+    [6, 'nach 6 Unterrichtswochen'], [0, 'nie']].map(([w, t]) => el('option', { value: w, text: t })));
+  wahl.value = String(await db.ladeEinstellung('lueckeWochen', 3));
+  return el('div', { class: 'karte' },
+    kartenKopf('uhr', 'Lange kein Mitarbeitseintrag'),
+    el('p', { class: 'hinweis', text: 'Im Unterricht bekommt eine Uhr am Platz, wer schon länger kein eigenes +, ✓ oder − hat. „Mitarbeit für alle“ zählt dabei nicht, Ferienwochen auch nicht.' }),
+    feld('Markieren', wahl),
+  );
+}
+
 // Schnellbuttons im Schnellmenü konfigurieren (gelten für alle Klassen)
 async function schnellbuttonsKarte() {
   const liste = await db.ladeSchnellbuttons();
@@ -309,7 +331,7 @@ async function schnellbuttonsKarte() {
 export async function neueKlasseDialog() {
   // Schule vorschlagen: die der gerade geöffneten Klasse, oder die einzige
   const schuleId = aktuelleKlasse()?.schuleId ?? (state.schulen.length === 1 ? state.schulen[0].id : null);
-  const f = klassenFelder({ schuljahr: aktuellesSchuljahr(), schuleId }, await db.ladeFaecher());
+  const f = klassenFelder({ schuljahr: schuljahrText(), schuleId }, await db.ladeFaecher());
   const raeume = await db.ladeRaeume();
 
   const neuerName = el('input', { maxlength: 40, placeholder: 'z. B. Raum 12 oder EDV Nord' });
@@ -381,10 +403,28 @@ function klassenFelder(k, faecher = []) {
   };
 }
 
-// Schuljahr beginnt im September: Oktober 2026 -> "2026/27", März 2027 -> "2026/27"
-export function aktuellesSchuljahr(datum = new Date()) {
-  const start = datum.getMonth() >= 8 ? datum.getFullYear() : datum.getFullYear() - 1;
-  return `${start}/${String(start + 1).slice(-2)}`;
+// Wann beginnt das 2. Semester? (Für die Zeiträume "1. Semester" und "2. Semester")
+async function semesterKarte() {
+  const sj = schuljahrVon();
+  const datum = el('input', {
+    type: 'date', required: true, value: semester2Beginn(sj), min: `${sj + 1}-01-01`, max: `${sj + 1}-06-30`,
+  });
+  return el('form', {
+    class: 'karte',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const eigene = { ...await db.ladeEinstellung('semester2', {}), [sj]: datum.value };
+      await db.speichereEinstellung('semester2', eigene);
+      setzeSemester2(eigene);
+      toast('Gespeichert.');
+      app.neuZeichnen();
+    },
+  },
+    kartenKopf('kalender', 'Semester'),
+    el('p', { class: 'hinweis', text: 'Bis zu diesem Tag zählen Einträge zum 1. Semester, ab dann zum 2. Semester. Vorgeschlagen ist der Montag nach den Tiroler Semesterferien.' }),
+    feld(`Beginn des 2. Semesters ${schuljahrText(sj)}`, datum),
+    el('button', { class: 'knopf primaer', type: 'submit', text: 'Speichern' }),
+  );
 }
 
 // Zeigt, ob der Browser die Daten dauerhaft aufbewahrt und wie viel Platz sie brauchen
