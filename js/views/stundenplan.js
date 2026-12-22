@@ -683,15 +683,14 @@ export async function neueSchuleDialog() {
 
 // Kopfzeile des Sitzplans: "3. Stunde 09:50–10:40 · noch 12 Min" mit Fortschrittsbalken,
 // in der Pause "Pause · 4. Stunde ab 10:45 · in 4 Min". Sonst steht nur "Fach · Raum" da.
-// zusatz (z. B. "2 abwesend") steht immer dabei; ort (Fach · Raum) fällt neben der
-// Stunde am Handy weg, weil der Platz nicht reicht.
+// ort (Fach · Raum) fällt neben der Stunde am Handy weg, weil der Platz nicht reicht.
 // faecher: Map Stunde -> Fach dieser Klasse heute (siehe faecherHeute): Statt der Uhr
 // steht dann das Kürzel des Fachs vorne ("INF 3. Stunde …").
-export function stundeInfo(schule, ort, zusatz = '', faecher = new Map()) {
+export function stundeInfo(schule, ort, faecher = new Map()) {
   return mitlaufend(el('span', { class: 'stunde-info' }), (e) => {
     const lage = schule ? stundeJetzt(schule.stunden) : null;
     e.classList.toggle('laeuft', !!lage);
-    if (!lage) { e.replaceChildren([ort, zusatz].filter(Boolean).join(' · ')); return; }
+    if (!lage) { e.replaceChildren(ort); return; }
     const stunde = lage.art === 'stunde';
     const fach = faecher.get(lage.nr);
     // filter(Boolean): replaceChildren() schriebe ein fehlendes Teil sonst als Text "null" hin
@@ -700,7 +699,6 @@ export function stundeInfo(schule, ort, zusatz = '', faecher = new Map()) {
         stunde ? `${lage.nr}. Stunde ${lage.von}–${lage.bis}`
           : `${lage.art === 'pause' ? 'Pause · ' : ''}${lage.nr}. Stunde ab ${lage.von}`),
       el('strong', { text: stunde ? `noch ${lage.rest} Min` : `in ${lage.rest} Min` }),
-      zusatz ? el('span', { class: 'stunde-zusatz', text: '· ' + zusatz }) : null,
       ort ? el('span', { class: 'stunde-ort', text: '· ' + ort }) : null,
       stunde ? el('span', { class: 'stunde-balken', style: { '--anteil': lage.anteil } }) : null,
     ].filter(Boolean));
