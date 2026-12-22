@@ -10,6 +10,7 @@ import { datumText, schuljahrVon, schuljahrText, semester2Beginn, setzeSemester2
 import { backupExportieren, backupPruefen, backupErinnerung } from '../util/sicherung.js';
 import { dateiWaehlen } from '../util/datei.js';
 import * as autobackup from '../util/autobackup.js';
+import { klassenNeuLaden, schuljahrKarte, archivKarte } from './schuljahr.js';
 import { pinKarte } from './sperre.js';
 
 // Die Ansicht "Mehr" in der unteren Navigation
@@ -48,7 +49,7 @@ export async function zeichneKlasse(container) {
       }, 'Raum ändern', icon('rechts')),
     ),
     // Reihenfolge der Tabs oben
-    state.klassen.length > 1 ? el('div', { class: 'leiste' },
+    state.klassen.length > 1 && !klasse.archiviert ? el('div', { class: 'leiste' },
       el('span', { class: 'hinweis wachsen', text: 'Position in der Leiste oben (oder den Tab oben gedrückt halten und ziehen)' }),
       el('button', { type: 'button', class: 'knopf rund', 'aria-label': 'nach links', onclick: () => verschieben(-1) }, icon('links')),
       el('button', { type: 'button', class: 'knopf rund', 'aria-label': 'nach rechts', onclick: () => verschieben(1) }, icon('rechts')),
@@ -73,7 +74,7 @@ export async function zeichneKlasse(container) {
           knopf: 'Endgültig löschen', gefahr: true,
         })) return;
         await db.loescheKlasse(klasse.id);
-        state.klassen = await db.ladeKlassen();
+        await klassenNeuLaden();
         state.klasseId = state.klassen[0]?.id ?? null;
         state.ansicht = 'plan';
         await db.speichereEinstellung('letzteKlasse', state.klasseId);
@@ -84,10 +85,12 @@ export async function zeichneKlasse(container) {
   );
 
   // Oben, was nur DIESE Klasse betrifft – darunter, was für die ganze App gilt
-  container.append(
+  container.append(...[
     el('h3', { class: 'abschnitt-titel', text: `Klasse „${klasse.name}“` }),
     formular,
+    klasse.archiviert ? null : schuljahrKarte(klasse),
     el('h3', { class: 'abschnitt-titel', text: 'Für alle Klassen' }),
+    archivKarte(),
     await semesterKarte(),
     await sicherungKarte(),
     await autoBackupKarte(),
@@ -96,7 +99,7 @@ export async function zeichneKlasse(container) {
     await speicherInfo(),
     el('h3', { class: 'abschnitt-titel', text: 'Gefahrenbereich' }),
     loeschen,
-  );
+  ].filter(Boolean));
 }
 
 // Datensicherung: Backup erstellen/einspielen, Erinnerung einstellen

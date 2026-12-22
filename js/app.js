@@ -14,6 +14,7 @@ import { zeichneSchueler } from './views/schueler.js';
 import { zeichneKlasse, neueKlasseDialog, backupErstellen, backupEinspielen } from './views/klasse.js';
 import { zeichneUebersicht } from './views/uebersicht.js';
 import { zeichnePerson } from './views/person.js';
+import { klassenNeuLaden, archivKarte, archivHinweis } from './views/schuljahr.js';
 import { zeichneNoten } from './views/noten.js';
 import { zeichneVersionen } from './views/versionen.js';
 import { zeichneStundenplan, klasseJetzt } from './views/stundenplan.js';
@@ -53,6 +54,7 @@ async function neuZeichnen() {
   if (!aktuelleKlasse()) {
     zeichneWillkommen(neu);
   } else {
+    if (aktuelleKlasse().archiviert) neu.append(archivHinweis(aktuelleKlasse()));
     await ansicht.zeichne(neu);
   }
 
@@ -107,10 +109,13 @@ function zeichneKopf() {
       onclick: () => { if (!warGeradeGezogen()) klasseWechseln(k.id); },
     });
   });
+  // Eine Klasse aus dem Archiv hat nur einen Tab, solange sie geöffnet ist
+  const offen = aktuelleKlasse();
+  if (offen?.archiviert) tabs.push(el('button', { class: 'tab aktiv archiviert' }, `${offen.name} (Archiv)`));
   tabs.push(el('button', { class: 'tab plus', 'aria-label': 'Neue Klasse', title: 'Neue Klasse', onclick: neueKlasseDialog }, icon('plus')));
 
   const leiste = el('div', { class: 'tabs' }, tabs);
-  sortierbarMachen(leiste, '.tab:not(.plus)', (neu) => {
+  sortierbarMachen(leiste, '.tab:not(.plus, .archiviert)', (neu) => {
     // Die Leiste steht schon richtig. state.klassen sofort nachziehen (falls gleich
     // darauf neu gezeichnet wird), dann speichern.
     const ids = neu.map((tab) => tab.dataset.id);
@@ -161,6 +166,7 @@ function zeichneNavi() {
 }
 
 async function klasseWechseln(id) {
+  const warArchiv = aktuelleKlasse()?.archiviert;
   state.klasseId = id;
   state.suche = '';
   state.auswahl = null;
@@ -168,6 +174,10 @@ async function klasseWechseln(id) {
   if (state.ansicht === 'person') state.ansicht = state.zurueck; // Verlauf gehört zur alten Klasse
   state.versionId = null;
   state.notenZeit = null;
+  // Archiv: gleich das ganze Schuljahr zeigen, danach wieder das laufende Semester
+  const istArchiv = aktuelleKlasse()?.archiviert;
+  if (istArchiv) state.filter.zeitraum = 'schuljahr';
+  else if (warArchiv) state.filter.zeitraum = 'semester';
   await db.speichereEinstellung('letzteKlasse', id);
   await neuZeichnen();
 }
@@ -261,6 +271,9 @@ function zeichneWillkommen(container) {
     el('p', { class: 'hinweis', text: 'Schon Daten auf einem anderen Gerät? Dort unter „Mehr“ ein Backup erstellen und hier einspielen.' }),
     el('button', { class: 'knopf breit', onclick: backupEinspielen }, icon('hinauf'), 'Backup einspielen'),
   ));
+  // Alle Klassen archiviert? Dann hier der Weg zurück ("Mehr" gibt es ohne Klasse nicht)
+  const archiv = archivKarte();
+  if (archiv) container.append(archiv);
 }
 
 // ---------------------------------------------------------------------------
@@ -271,7 +284,7 @@ async function start() {
   automatischSperren();     // nach einer Pause im Hintergrund wieder sperren
 
   setzeSemester2(await db.ladeEinstellung('semester2'));
-  state.klassen = await db.ladeKlassen();
+  await klassenNeuLaden();
   state.schulen = await db.ladeSchulen();
   const letzte = await db.ladeEinstellung('letzteKlasse');
   state.klasseId = state.klassen.some((k) => k.id === letzte) ? letzte : (state.klassen[0]?.id ?? null);

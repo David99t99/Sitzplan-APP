@@ -6,7 +6,7 @@
 
 import Dexie from '../lib/dexie.mjs';
 import { ohneSitzplatz } from './util/raster.js';
-import { LEISTUNG } from './util/beobachtung.js';
+import { LEISTUNG, schuljahrVon } from './util/beobachtung.js';
 import { NOTEN_STANDARD } from './util/noten.js';
 
 export const db = new Dexie('sitzplan');
@@ -17,7 +17,8 @@ export const db = new Dexie('sitzplan');
 // Alle weiteren Felder eines Objekts werden trotzdem gespeichert.
 //
 // Klasse      { id, name, fach, schuljahr, sortierung, raumId (oder null), schuleId (oder null),
-//               noten (ab v17: eigene Gewichtung für den Notenvorschlag, siehe util/noten.js) }
+//               noten (ab v17: eigene Gewichtung für den Notenvorschlag, siehe util/noten.js),
+//               archiviert, archivJahr (ab v17: im Archiv, 2026 = Schuljahr 2026/27) }
 // Raum        { id, name, zeilen, spalten,
 //               felder: { "zeile-spalte": "sitz" | "pult" | "tafel" | "tuer" } }
 // Sitzplan    { id, klasseId, aktuell (1 = aktuell, 0 = alte Version), datum, bezeichnung,
@@ -88,7 +89,73 @@ const kopie = (x) => JSON.parse(JSON.stringify(x)); // tiefe Kopie (Objekte in O
 // ============================ Klassen ======================================
 
 export async function ladeKlassen() {
-  return db.klassen.orderBy('sortierung').toArray();
+  return (await db.klassen.orderBy('sortierung').toArray()).filter((k) => !k.archiviert);
+}
+
+// Klassen im Archiv, das neueste Schuljahr zuerst
+export async function ladeArchiv() {
+  return (await db.klassen.filter((k) => k.archiviert).toArray())
+    .sort((a, b) => b.archivJahr - a.archivJahr || a.name.localeCompare(b.name, 'de', { numeric: true }));
+}
+
+// Legt eine Klasse ins Archiv. Die Sitzordnung wird als Version gesichert, weil der Raum später
+// umgebaut oder gelöscht werden kann; die Gewichtung der Noten wird festgehalten.
+export async function archiviereKlasse(klasseId) {
+  const klasse = await db.klassen.get(klasseId);
+  const plan = await ladeAktuellenPlan(klasseId);
+  if (Object.keys(plan.zuordnung).length) await speichereVersion(plan, 'Automatisch gesichert beim Archivieren');
+  // Zu welchem Schuljahr gehört die Klasse? Zu dem ihres letzten Eintrags.
+  const [letzter] = await ladeBeobachtungenKlasse(klasseId);
+  await db.klassen.update(klasseId, {
+    archiviert: true,
+    archivJahr: schuljahrVon(letzter ? new Date(letzter.zeitpunkt) : new Date()),
+    noten: await ladeNotenEinstellung(klasse),
+  });
+}
+
+// Holt eine Klasse aus dem Archiv zurück, ihr Tab steht dann ganz rechts
+export async function holeAusArchiv(klasseId) {
+  const alle = await db.klassen.toArray();
+  await db.klassen.update(klasseId, {
+    archiviert: false,
+    sortierung: alle.reduce((max, k) => Math.max(max, k.sortierung), 0) + 1,
+  });
+}
+
+// Neues Schuljahr: neue Klasse mit denselben SuS (Name, Foto, Notiz), ohne Einträge und Noten.
+// Rückgabe: die neue Klasse
+export async function legeFolgeklasseAn(alteId, { name, schuljahr, personIds, mitSitzordnung, archivieren }) {
+  return db.transaction('rw', db.tables, async () => {
+    const alte = await db.klassen.get(alteId);
+    const neu = await legeKlasseAn({
+      name, schuljahr, fach: alte.fach, schuleId: alte.schuleId, raumId: mitSitzordnung ? alte.raumId : null,
+    });
+    // Eigene Gewichtung der Noten mitnehmen, und wenn die alte Klasse geht, auch ihren Platz in der Leiste
+    const mit = {};
+    if (alte.noten) mit.noten = kopie(alte.noten);
+    if (archivieren) mit.sortierung = alte.sortierung;
+    await db.klassen.update(neu.id, mit);
+
+    const neueIds = new Map(); // alte personId -> neue
+    for (const p of await ladePersonen(alteId)) {
+      if (!personIds.includes(p.id)) continue;
+      const id = neueId();
+      neueIds.set(p.id, id);
+      await db.personen.add({
+        id, klasseId: neu.id, vorname: p.vorname, nachname: p.nachname,
+        foto: p.foto, notiz: p.notiz, farbe: p.farbe, archiviert: false,
+      });
+    }
+    if (mitSitzordnung) {
+      const [alterPlan, plan] = [await ladeAktuellenPlan(alteId), await ladeAktuellenPlan(neu.id)];
+      for (const [key, personId] of Object.entries(alterPlan.zuordnung)) {
+        if (neueIds.has(personId)) plan.zuordnung[key] = neueIds.get(personId);
+      }
+      await speicherePlan(plan);
+    }
+    if (archivieren) await archiviereKlasse(alteId);
+    return neu;
+  });
 }
 
 // Legt eine Klasse an und gleich dazu einen leeren aktuellen Sitzplan.
@@ -156,7 +223,7 @@ export async function speichereRaum(raum) {
   const entfernt = [];
   await db.transaction('rw', db.raeume, db.klassen, db.sitzplaene, async () => {
     await db.raeume.put(raum);
-    const klassen = await db.klassen.filter((k) => k.raumId === raum.id).toArray();
+    const klassen = await db.klassen.filter((k) => k.raumId === raum.id && !k.archiviert).toArray();
     for (const klasse of klassen) {
       const plan = await db.sitzplaene.where({ klasseId: klasse.id, aktuell: 1 }).first();
       const weg = plan ? ohneSitzplatz(plan.zuordnung, raum) : [];
@@ -249,8 +316,10 @@ export async function loescheSchule(id) {
   });
 }
 
+// (ohne Klassen im Archiv – ihre Stunden erscheinen wieder, wenn man sie zurückholt)
 export async function ladeStundenplan() {
-  return db.stundenplan.toArray();
+  const archiv = new Set((await ladeArchiv()).map((k) => k.id));
+  return (await db.stundenplan.toArray()).filter((e) => !archiv.has(e.klasseId));
 }
 
 // Trägt eine Klasse (mit Fach) in eine Stunde ein (klasseId = null: Stunde leeren).
@@ -471,7 +540,7 @@ export async function speichereNotenEinstellung(klasse, einst, fuerAlle) {
   await db.transaction('rw', db.klassen, db.einstellungen, async () => {
     if (fuerAlle) {
       await speichereEinstellung('notenStandard', einst);
-      await db.klassen.toCollection().modify((k) => { delete k.noten; });
+      await db.klassen.toCollection().modify((k) => { if (!k.archiviert) delete k.noten; });
     } else {
       await db.klassen.update(klasse.id, { noten: einst });
     }

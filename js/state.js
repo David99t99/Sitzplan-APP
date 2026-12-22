@@ -3,7 +3,8 @@
 // app.neuZeichnen() auf, und die Oberfläche wird neu aufgebaut.
 
 export const state = {
-  klassen: [],          // alle Klassen (aus der Datenbank geladen)
+  klassen: [],          // alle Klassen mit Tab (aus der Datenbank geladen)
+  archiv: [],           // Klassen im Archiv
   klasseId: null,       // die gerade geöffnete Klasse
   ansicht: 'plan',      // 'plan' | 'uebersicht' | 'schueler' | 'stundenplan' | 'raum' | 'klasse' | 'person' | 'versionen' | 'noten'
   modus: 'unterricht',  // 'unterricht' (gesperrt) | 'bearbeiten'
@@ -40,12 +41,14 @@ export const app = {
   klasseWechseln: async () => {},
 };
 
-// Der Tag, auf den sich "Semester" und "Schuljahr" beziehen: heute
+// Der Tag, auf den sich "Semester" und "Schuljahr" beziehen: heute, bei einer Klasse im Archiv
+// das Ende ihres Schuljahrs (sonst wäre die Übersicht im nächsten Jahr leer)
 export function bezugsTag() {
-  return new Date();
+  const klasse = aktuelleKlasse();
+  return klasse?.archiviert ? new Date(klasse.archivJahr + 1, 5, 30) : new Date();
 }
 
 // Kleine Hilfsfunktion: die gerade geöffnete Klasse
 export function aktuelleKlasse() {
-  return state.klassen.find((k) => k.id === state.klasseId) || null;
+  return [...state.klassen, ...state.archiv].find((k) => k.id === state.klasseId) || null;
 }

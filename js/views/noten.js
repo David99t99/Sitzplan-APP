@@ -213,8 +213,8 @@ async function gewichtungDialog(klasse, einst, arten, schnellbuttons) {
   };
   await db.speichereNotenEinstellung(klasse, neu, fuerAlle.checked);
   // Die geladenen Klassen nachziehen (sonst schriebe "Mehr" → "Speichern" den alten Stand zurück)
-  if (fuerAlle.checked) for (const k of state.klassen) delete k.noten;
-  else klasse.noten = neu;
+  if (!fuerAlle.checked) klasse.noten = neu;
+  else for (const k of state.klassen) delete k.noten;
   toast(fuerAlle.checked ? 'Gewichtung für alle Klassen gespeichert.' : 'Gewichtung gespeichert.');
   return true;
 }

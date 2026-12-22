@@ -1587,3 +1587,7 @@ body.gesperrt #kopf, body.gesperrt #inhalt, body.gesperrt #navi { visibility: hi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------ Schuljahreswechsel und Archiv */
+.lk-liste.kurz { max-height: max(160px, calc(90dvh - 470px)); }
+.lk-person input[type="checkbox"] { width: 22px; min-height: 0; height: 22px; padding: 0; accent-color: var(--akzent); }
