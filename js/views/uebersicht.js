@@ -9,6 +9,7 @@ import { el, tipp, avatar } from '../util/ui.js';
 import { icon } from '../util/icons.js';
 import { zeitraumGrenzen, summen, summeText, ZEITRAEUME, leistungskontrollen, datumKurz } from '../util/beobachtung.js';
 import { csvEintraege, csvUebersicht } from '../util/sicherung.js';
+import { suchfeld } from '../util/suche.js';
 import { filterLeiste } from './person.js';
 import { leistungDialog } from './leistung.js';
 
@@ -120,7 +121,7 @@ export async function zeichneUebersicht(container) {
     },
   }, text);
 
-  const tbody = el('tbody', {}, zeilen.map(({ person, w }) => el('tr', {
+  const tabellenZeilen = new Map(zeilen.map(({ person, w }) => [person, el('tr', {
     tabindex: 0,
     onclick: () => oeffnePerson(person.id),
     onkeydown: (e) => { if (e.key === 'Enter') oeffnePerson(person.id); },
@@ -134,7 +135,13 @@ export async function zeichneUebersicht(container) {
     zahl(w.abwesend),
     zahl(w.notiz),
     lks.map((lk, i) => lkZelle(lk, i, person, w['lk-' + lk.id])),
-  )));
+  )]));
+  const tbody = el('tbody', {}, [...tabellenZeilen.values()]);
+  const suche = suchfeld({
+    zeilen: tabellenZeilen, wert: state.suche,
+    onSuche: (text) => { state.suche = text; },
+    onEnter: (person) => oeffnePerson(person.id),
+  });
 
   container.append(
     el('div', { class: 'leiste uebersicht-kopf' },
@@ -144,6 +151,7 @@ export async function zeichneUebersicht(container) {
         onclick: async () => { if (await leistungDialog({ klasseId: klasse.id })) app.neuZeichnen(); },
       }, icon('plus'), 'Leistungskontrolle eintragen'),
     ),
+    suche.element,
     el('div', { class: 'tabelle-huelle', dataset: { scroll: 'uebersicht' } },
       el('table', { class: 'tabelle' }, thead, tbody)),
     el('p', {

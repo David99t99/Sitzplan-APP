@@ -153,12 +153,13 @@ function zeichneNavi() {
   navi.replaceChildren(...ANSICHTEN.filter((a) => !a.versteckt).map((a) => el('button', {
     class: 'navi-knopf' + (aktiv === a.id ? ' aktiv' : ''),
     'aria-current': aktiv === a.id ? 'page' : null,
-    onclick: () => { state.ansicht = a.id; state.auswahl = null; state.raumId = null; state.schuleId = null; neuZeichnen(); },
+    onclick: () => { state.ansicht = a.id; state.suche = ''; state.auswahl = null; state.raumId = null; state.schuleId = null; neuZeichnen(); },
   }, el('span', { class: 'navi-symbol' }, icon(a.symbol)), el('span', { text: a.name }))));
 }
 
 async function klasseWechseln(id) {
   state.klasseId = id;
+  state.suche = '';
   state.auswahl = null;
   state.raumId = null; // in "Räume" zurück zur Liste: dort steht der Raum der neuen Klasse
   if (state.ansicht === 'person') state.ansicht = state.zurueck; // Verlauf gehört zur alten Klasse

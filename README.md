@@ -19,6 +19,9 @@ Alle Daten bleiben **nur auf dem Gerät** (IndexedDB). Kein Server, keine Cloud,
 - v14: Knopf „Sperren“ oben rechts, immer sichtbar: sperrt die App sofort (PIN-Eingabe zum Entsperren).
 - v15: Leistungskontrollen (Test, Arbeitsauftrag, Heftkontrolle …) in der Übersicht, siehe „Leistungskontrollen“ unten.
   Dazu: Am Handy scrollt in der Übersicht nur noch die Tabelle seitlich (die Namen bleiben stehen), nicht mehr die ganze Seite.
+- v16: Namen suchen (Suchfeld in „SuS“, in der „Übersicht“ und beim Eintragen einer Leistungskontrolle) und
+  „✓ Mitarbeit für alle“ (am Handy „✓ Alle“) oben im Sitzplan: gibt im Unterrichtsmodus allen, die heute nicht als
+  abwesend eingetragen sind, ein blaues ✓ (mit „Rückgängig“). Wer in dieser Stunde schon ein ✓ hat, bekommt kein zweites.
 
 ## Projektstruktur
 
@@ -38,6 +41,7 @@ js/util/foto.js         Fotos verkleinern (400 × 400 px, JPEG)
 js/util/ui.js           Helfer: Elemente bauen, Dialoge, Sicherheitsfragen, Meldungen, Avatare
 js/util/icons.js        Symbole als SVG (überall gleich, statt Emojis)
 js/util/beobachtung.js  Kategorien, Zeiträume (Heute … Schuljahr), Summen, Datumsformat
+js/util/suche.js        Namen suchen: Suchfeld, das eine Liste filtert
 js/util/datei.js        Datei speichern (Laptop: Download, iPhone: Teilen) und Datei wählen
 js/util/sicherung.js    Backup (JSON), Prüfen beim Import, CSV, Backup-Erinnerung
 js/util/autobackup.js   Automatisches Backup in einen Ordner am Laptop (Edge/Chrome)
@@ -160,6 +164,8 @@ In der „Übersicht“ oben rechts „Leistungskontrolle eintragen“ wählen:
 - Darunter stehen alle SuS der Klasse. Bei jeder Person die **Bewertung** eintragen, frei wie auf Papier:
   `2`, `+`, `~`, `18/24`, `nicht abgegeben` … Leer lassen = nicht bewertet (z. B. gefehlt).
   **Enter** springt zur nächsten Person, so geht eine ganze Klasse schnell mit der Tastatur.
+- **Name suchen:** Bei einem ungeordneten Stapel Tests ins Suchfeld tippen (`hub` oder `anna h`), **Enter** springt
+  zur Bewertung, nochmals **Enter** zurück ins Suchfeld für den nächsten Namen.
 - In der Übersicht bekommt jede Leistungskontrolle eine eigene Spalte unter „Leistungskontrollen“
   (Art und Datum im Kopf, die älteste links). Es erscheinen die Kontrollen im gewählten Zeitraum.
 - **Bewertung antippen** öffnet die Kontrolle wieder, mit dem Feld dieser Person ausgewählt – zum Ändern,
@@ -207,7 +213,7 @@ auf dem Gerät löschen und ein Backup einspielen. Deshalb: Backup machen, bevor
 ## Updates einspielen
 
 1. Code ändern.
-2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v15';` erhöhen (v16, v17 …).
+2. In `sw.js` die Zeile `const VERSION = 'sitzplan-v16';` erhöhen (v17, v18 …).
    Diese Nummer wird in der App oben rechts angezeigt – so siehst du, ob das Update angekommen ist.
    Neue Dateien zusätzlich in die Liste `DATEIEN` eintragen.
 3. Hochladen / pushen.

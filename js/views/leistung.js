@@ -6,6 +6,7 @@
 import { app } from '../state.js';
 import * as db from '../db.js';
 import { el, toast, zeigeDialog, feld, avatar } from '../util/ui.js';
+import { suchfeld } from '../util/suche.js';
 import { LK_ARTEN, fuerDatum, zeitpunktAm } from '../util/beobachtung.js';
 
 // lkId = null: neue Leistungskontrolle.
@@ -40,6 +41,29 @@ export async function leistungDialog({ klasseId, lkId = null, fokus = null }) {
     onfocus: (e) => e.target.select(), // Tippen ersetzt die alte Bewertung
   })]));
 
+  // Eine Zeile pro Person, darüber das Suchfeld (praktisch bei einem ungeordneten Stapel Tests):
+  // Name tippen, Enter = zur Bewertung, Enter = zurück zur Suche für den nächsten Namen
+  const zeilen = new Map(personen.map((p) => [p, el('label', { class: 'lk-person' },
+    avatar(p),
+    el('span', { class: 'lk-name', text: `${p.nachname} ${p.vorname}`.trim() }),
+    bewertung.get(p.id))]));
+  const liste = el('div', { class: 'lk-liste' }, [...zeilen.values()]);
+  const suche = suchfeld({
+    zeilen,
+    onEnter: (p) => bewertung.get(p.id).focus(),
+  });
+  // Höhe der Liste festhalten, solange gesucht wird – sonst springt das Fenster beim Tippen
+  suche.eingabe.addEventListener('focus', () => { liste.style.minHeight = liste.offsetHeight + 'px'; }, { once: true });
+  for (const eingabe of bewertung.values()) {
+    eingabe.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !suche.eingabe.value.trim()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation(); // nicht zusätzlich ins nächste Feld springen (siehe unten)
+      suche.leeren();
+      suche.eingabe.focus();
+    });
+  }
+
   // Enter springt ins nächste Feld (wie in einer Tabelle), erst im letzten speichert Enter
   const reihenfolge = [art, titel, datum, ...bewertung.values()];
   reihenfolge.forEach((eingabe, i) => eingabe.addEventListener('keydown', (e) => {
@@ -59,10 +83,8 @@ export async function leistungDialog({ klasseId, lkId = null, fokus = null }) {
       el('div', { class: 'lk-ueberschrift' },
         el('h3', { text: 'Bewertung' }),
         el('span', { class: 'hinweis', text: 'Leer = nicht bewertet · Enter = nächste Person' })),
-      el('div', { class: 'lk-liste' }, personen.map((p) => el('label', { class: 'lk-person' },
-        avatar(p),
-        el('span', { class: 'lk-name', text: `${p.nachname} ${p.vorname}`.trim() }),
-        bewertung.get(p.id)))),
+      suche.element,
+      liste,
     ],
     knoepfe,
   });

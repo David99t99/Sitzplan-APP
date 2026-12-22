@@ -17,6 +17,7 @@ export const state = {
   zurueck: 'plan',      // wohin der Zurück-Knopf der Verlaufsansicht führt
   // Filter für Verlauf und Übersicht (gemeinsam, damit man beim Wechseln nicht neu filtern muss)
   filter: { zeitraum: 'semester', von: '', bis: '', kategorie: 'alle' },
+  suche: '',            // Namenssuche in "SuS" und "Übersicht" (leer = alle zeigen)
   sortierung: { spalte: 'name', absteigend: false }, // Sortierung der Übersichtstabelle
 
   // Ab Phase 3

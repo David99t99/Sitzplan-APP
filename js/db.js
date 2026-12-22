@@ -368,6 +368,15 @@ export async function legeBeobachtungAn({ personId, klasseId, kategorie, wert, t
   return b;
 }
 
+// Derselbe Eintrag für mehrere Personen auf einmal (z. B. Mitarbeit ✓ für alle Anwesenden).
+// Rückgabe: die neuen Einträge (für "Rückgängig")
+export async function legeBeobachtungFuerMehrereAn({ personIds, klasseId, kategorie, wert }) {
+  const zeitpunkt = new Date().toISOString();
+  const liste = personIds.map((personId) => ({ id: neueId(), personId, klasseId, kategorie, wert, text: '', zeitpunkt }));
+  await db.beobachtungen.bulkAdd(liste);
+  return liste;
+}
+
 export async function speichereBeobachtung(b) {
   await db.beobachtungen.put(b);
 }
