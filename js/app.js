@@ -6,6 +6,7 @@ import { state, app, aktuelleKlasse } from './state.js';
 import * as db from './db.js';
 import { el, toast } from './util/ui.js';
 import { icon } from './util/icons.js';
+import { setzeSemester2 } from './util/beobachtung.js';
 import { sortierbarMachen, warGeradeGezogen } from './util/ziehen.js';
 import { zeichnePlan } from './views/plan.js';
 import { zeichneRaum } from './views/raum.js';
@@ -266,6 +267,7 @@ async function start() {
   await sperren();          // PIN abfragen (nur wenn eine gesetzt ist)
   automatischSperren();     // nach einer Pause im Hintergrund wieder sperren
 
+  setzeSemester2(await db.ladeEinstellung('semester2'));
   state.klassen = await db.ladeKlassen();
   state.schulen = await db.ladeSchulen();
   const letzte = await db.ladeEinstellung('letzteKlasse');

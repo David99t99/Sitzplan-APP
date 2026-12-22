@@ -69,26 +69,57 @@ export function alleKategorien(schnellbuttons, mitGeloeschten = false) {
 
 // ----------------------------------------------------------------- Zeiträume
 //
-// Österreich: Das Schuljahr beginnt im September, das 2. Semester ungefähr im Februar.
-// Den genauen Semesterwechsel hier bei Bedarf anpassen (Monat 1 = Februar, da 0 = Jänner).
-const SEMESTER2_MONAT = 1;
-const SEMESTER2_TAG = 1;
+// Ein Schuljahr wird hier mit dem Jahr bezeichnet, in dem es beginnt: 2026 = "2026/27".
+// Es geht von 1. September bis 31. August.
+export function schuljahrVon(datum = new Date()) {
+  return datum.getMonth() >= 8 ? datum.getFullYear() : datum.getFullYear() - 1;
+}
+// 2026 -> "2026/27"
+export function schuljahrText(sj = schuljahrVon()) {
+  return `${sj}/${String(sj + 1).slice(-2)}`;
+}
+
+// Wann beginnt das 2. Semester? Am Montag nach den Semesterferien. In Tirol sind die Ferien
+// normalerweise in der Woche ab dem 2. Montag im Februar, 2027 ausnahmsweise eine Woche später.
+// Das ist nur die Vorgabe – unter "Mehr" lässt sich für jedes Schuljahr ein eigenes Datum eintragen.
+function semester2Vorgabe(sj) {
+  if (sj === 2026) return '2027-02-22';
+  const ersterFeb = new Date(sj + 1, 1, 1);
+  const ersterMontag = 1 + ((8 - ersterFeb.getDay()) % 7);
+  return `${sj + 1}-02-${String(ersterMontag + 14).padStart(2, '0')}`;
+}
+
+// Eigene Daten: { 2026: "2027-02-22", … } (Einstellung "semester2", app.js lädt sie beim Start)
+let eigeneSemester2 = {};
+export function setzeSemester2(eigene) { eigeneSemester2 = eigene || {}; }
+
+// Beginn des 2. Semesters als "JJJJ-MM-TT"
+export function semester2Beginn(sj) {
+  return eigeneSemester2[sj] || semester2Vorgabe(sj);
+}
 
 export const ZEITRAEUME = [
   { id: 'heute', name: 'Heute' },
   { id: 'woche', name: 'Diese Woche' },
   { id: 'monat', name: 'Dieser Monat' },
   { id: 'semester', name: 'Dieses Semester' },
+  { id: 'sem1', name: '1. Semester' },
+  { id: 'sem2', name: '2. Semester' },
   { id: 'schuljahr', name: 'Dieses Schuljahr' },
   { id: 'alle', name: 'Alle' },
   { id: 'eigen', name: 'Eigener Zeitraum …' },
 ];
 
 // Liefert { ab, bis } als ISO-Texte (bis = exklusiv) oder null für "unbegrenzt".
+// jetzt = der Tag, um dessen Woche, Semester, Schuljahr … es geht (bei Klassen im Archiv ein
+// Tag in ihrem Schuljahr, siehe bezugsTag() in state.js).
 // Bei 'eigen' werden von/bis als "JJJJ-MM-TT" aus Datumsfeldern übergeben.
 export function zeitraumGrenzen(id, jetzt = new Date(), von = '', bis = '') {
   const tag = (j, m, t) => new Date(j, m, t).toISOString(); // lokale Mitternacht
   const j = jetzt.getFullYear(), m = jetzt.getMonth(), t = jetzt.getDate();
+  const sj = schuljahrVon(jetzt);
+  const [wj, wm, wt] = semester2Beginn(sj).split('-').map(Number);
+  const wechsel = tag(wj, wm - 1, wt);
 
   switch (id) {
     case 'heute':
@@ -99,15 +130,14 @@ export function zeitraumGrenzen(id, jetzt = new Date(), von = '', bis = '') {
     }
     case 'monat':
       return { ab: tag(j, m, 1), bis: null };
-    case 'semester': {
-      const sjStart = m >= 8 ? j : j - 1;               // Schuljahr ab September
-      const wechsel = new Date(sjStart + 1, SEMESTER2_MONAT, SEMESTER2_TAG);
-      return jetzt < wechsel
-        ? { ab: tag(sjStart, 8, 1), bis: null }           // 1. Semester
-        : { ab: wechsel.toISOString(), bis: null };       // 2. Semester
-    }
+    case 'semester': // das laufende
+      return zeitraumGrenzen(jetzt.toISOString() < wechsel ? 'sem1' : 'sem2', jetzt);
+    case 'sem1':
+      return { ab: tag(sj, 8, 1), bis: wechsel };
+    case 'sem2':
+      return { ab: wechsel, bis: tag(sj + 1, 8, 1) };
     case 'schuljahr':
-      return { ab: tag(m >= 8 ? j : j - 1, 8, 1), bis: null };
+      return { ab: tag(sj, 8, 1), bis: tag(sj + 1, 8, 1) };
     case 'eigen': {
       const [vj, vm, vt] = (von || '').split('-').map(Number);
       const [bj, bm, bt] = (bis || '').split('-').map(Number);

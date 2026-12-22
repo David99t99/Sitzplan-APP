@@ -6,7 +6,7 @@ import { state, app, aktuelleKlasse } from '../state.js';
 import * as db from '../db.js';
 import { el, toast, zeigeDialog, bestaetigen, feld, kartenKopf } from '../util/ui.js';
 import { icon } from '../util/icons.js';
-import { datumText } from '../util/beobachtung.js';
+import { datumText, schuljahrVon, schuljahrText, semester2Beginn, setzeSemester2 } from '../util/beobachtung.js';
 import { backupExportieren, backupPruefen, backupErinnerung } from '../util/sicherung.js';
 import { dateiWaehlen } from '../util/datei.js';
 import * as autobackup from '../util/autobackup.js';
@@ -88,6 +88,7 @@ export async function zeichneKlasse(container) {
     el('h3', { class: 'abschnitt-titel', text: `Klasse „${klasse.name}“` }),
     formular,
     el('h3', { class: 'abschnitt-titel', text: 'Für alle Klassen' }),
+    await semesterKarte(),
     await sicherungKarte(),
     await autoBackupKarte(),
     await schnellbuttonsKarte(),
@@ -309,7 +310,7 @@ async function schnellbuttonsKarte() {
 export async function neueKlasseDialog() {
   // Schule vorschlagen: die der gerade geöffneten Klasse, oder die einzige
   const schuleId = aktuelleKlasse()?.schuleId ?? (state.schulen.length === 1 ? state.schulen[0].id : null);
-  const f = klassenFelder({ schuljahr: aktuellesSchuljahr(), schuleId }, await db.ladeFaecher());
+  const f = klassenFelder({ schuljahr: schuljahrText(), schuleId }, await db.ladeFaecher());
   const raeume = await db.ladeRaeume();
 
   const neuerName = el('input', { maxlength: 40, placeholder: 'z. B. Raum 12 oder EDV Nord' });
@@ -381,10 +382,28 @@ function klassenFelder(k, faecher = []) {
   };
 }
 
-// Schuljahr beginnt im September: Oktober 2026 -> "2026/27", März 2027 -> "2026/27"
-export function aktuellesSchuljahr(datum = new Date()) {
-  const start = datum.getMonth() >= 8 ? datum.getFullYear() : datum.getFullYear() - 1;
-  return `${start}/${String(start + 1).slice(-2)}`;
+// Wann beginnt das 2. Semester? (Für die Zeiträume "1. Semester" und "2. Semester")
+async function semesterKarte() {
+  const sj = schuljahrVon();
+  const datum = el('input', {
+    type: 'date', required: true, value: semester2Beginn(sj), min: `${sj + 1}-01-01`, max: `${sj + 1}-06-30`,
+  });
+  return el('form', {
+    class: 'karte',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const eigene = { ...await db.ladeEinstellung('semester2', {}), [sj]: datum.value };
+      await db.speichereEinstellung('semester2', eigene);
+      setzeSemester2(eigene);
+      toast('Gespeichert.');
+      app.neuZeichnen();
+    },
+  },
+    kartenKopf('kalender', 'Semester'),
+    el('p', { class: 'hinweis', text: 'Bis zu diesem Tag zählen Einträge zum 1. Semester, ab dann zum 2. Semester. Vorgeschlagen ist der Montag nach den Tiroler Semesterferien.' }),
+    feld(`Beginn des 2. Semesters ${schuljahrText(sj)}`, datum),
+    el('button', { class: 'knopf primaer', type: 'submit', text: 'Speichern' }),
+  );
 }
 
 // Zeigt, ob der Browser die Daten dauerhaft aufbewahrt und wie viel Platz sie brauchen

@@ -545,7 +545,7 @@ export async function sortiereKlassen(ids) {
 
 // Diese Einstellungen gehören zu den Daten und wandern mit ins Backup.
 // Gerätebezogenes (PIN, letztes Backup, Ansicht) bleibt auf dem Gerät.
-const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher'];
+const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher', 'semester2'];
 
 export async function alleDatenLesen() {
   const einstellungen = (await db.einstellungen.toArray())
