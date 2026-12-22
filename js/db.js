@@ -27,6 +27,7 @@ export const db = new Dexie('sitzplan');
 //               das Raster des Raums, wie es beim Speichern war.
 // Person      { id, klasseId, vorname, nachname, foto (JPEG als Data-URL), notiz, farbe, archiviert,
 //               noten: { "2026-sem1": 2, … } (ab v17: selbst festgelegte Noten je Schuljahr und Semester) }
+//               aufgerufen: wie oft zufällig aufgerufen (ab v17)
 // Beobachtung { id, personId, klasseId, zeitpunkt, kategorie, wert, text }   (ab Phase 2)
 //               Leistungskontrollen zusätzlich: lkId, art, titel, bewertung   (ab v15)
 // Einstellung { schluessel, wert }
@@ -401,6 +402,9 @@ export async function ladePersonen(klasseId) {
 // Neue Person (ohne id) oder bestehende Person speichern.
 export async function speicherePerson(person) {
   if (!person.id) {
+    // Neue Person: beim Aufrufen so behandeln wie die bisher am seltensten Aufgerufenen
+    const andere = (await ladePersonen(person.klasseId)).map((p) => p.aufgerufen || 0);
+    person.aufgerufen = andere.length ? Math.min(...andere) : 0;
     person.id = neueId();
     // Zufällige Farbe (Farbton 0–359) für den Initialen-Kreis
     person.farbe = Math.floor(Math.random() * 360);
@@ -408,6 +412,11 @@ export async function speicherePerson(person) {
   }
   await db.personen.put(person);
   return person;
+}
+
+// Wie oft wurde die Person zufällig aufgerufen?
+export async function speichereAufrufe(personId, aufgerufen) {
+  await db.personen.update(personId, { aufgerufen });
 }
 
 // Löscht eine Person, entfernt sie aus dem aktuellen Sitzplan und löscht ihre Beobachtungen.
@@ -441,10 +450,11 @@ export async function legeBeobachtungAn({ personId, klasseId, kategorie, wert, t
 }
 
 // Derselbe Eintrag für mehrere Personen auf einmal (z. B. Mitarbeit ✓ für alle Anwesenden).
+// "sammel" merkt sich das: Solche Einträge sagen nichts über die einzelne Person (siehe langeOhneMitarbeit).
 // Rückgabe: die neuen Einträge (für "Rückgängig")
 export async function legeBeobachtungFuerMehrereAn({ personIds, klasseId, kategorie, wert }) {
   const zeitpunkt = new Date().toISOString();
-  const liste = personIds.map((personId) => ({ id: neueId(), personId, klasseId, kategorie, wert, text: '', zeitpunkt }));
+  const liste = personIds.map((personId) => ({ id: neueId(), personId, klasseId, kategorie, wert, text: '', zeitpunkt, sammel: true }));
   await db.beobachtungen.bulkAdd(liste);
   return liste;
 }
@@ -649,7 +659,7 @@ export async function sortiereKlassen(ids) {
 
 // Diese Einstellungen gehören zu den Daten und wandern mit ins Backup.
 // Gerätebezogenes (PIN, letztes Backup, Ansicht) bleibt auf dem Gerät.
-const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher', 'semester2', 'notenStandard'];
+const EINSTELLUNGEN_IM_BACKUP = ['schnellbuttons', 'faecher', 'semester2', 'notenStandard', 'lueckeWochen'];
 
 export async function alleDatenLesen() {
   const einstellungen = (await db.einstellungen.toArray())

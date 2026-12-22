@@ -172,6 +172,34 @@ export function summen(beobachtungen) {
   return s;
 }
 
+// ----------------------------------------------------------------- Lange kein Eintrag
+//
+// Wer hat seit mindestens "wochen" Unterrichtswochen keinen eigenen Mitarbeitseintrag (+, ✓, −)?
+//   - "Mitarbeit für alle" zählt nicht (sammel: true), sonst fiele nie jemand auf.
+//   - Gezählt werden nur Kalenderwochen, in denen es in der Klasse Einträge gibt. Ferien und
+//     ausgefallene Wochen machen also niemanden auffällig.
+// Rückgabe: [{ person, letzter: ISO-Text oder null }], am längsten zuerst
+export function langeOhneMitarbeit(personen, beobachtungen, wochen) {
+  if (!wochen) return [];
+  const montag = (iso) => zeitraumGrenzen('woche', new Date(iso)).ab;
+  const unterricht = new Set();  // Montage aller Unterrichtswochen
+  const letzte = new Map();      // personId -> letzter eigener Mitarbeitseintrag
+  for (const b of beobachtungen) {
+    if (b.kategorie === LEISTUNG) continue;
+    unterricht.add(montag(b.zeitpunkt));
+    if (b.kategorie === 'mitarbeit' && !b.sammel && b.zeitpunkt > (letzte.get(b.personId) || '')) {
+      letzte.set(b.personId, b.zeitpunkt);
+    }
+  }
+  return personen
+    .map((person) => ({ person, letzter: letzte.get(person.id) ?? null }))
+    .filter(({ letzter }) => {
+      const ab = letzter ? montag(letzter) : '';
+      return [...unterricht].filter((w) => w > ab).length >= wochen;
+    })
+    .sort((a, b) => (a.letzter || '').localeCompare(b.letzter || ''));
+}
+
 // ----------------------------------------------------------------- Anzeige
 
 // Summe mit Vorzeichen und echtem Minuszeichen: "+3", "−1", "0"

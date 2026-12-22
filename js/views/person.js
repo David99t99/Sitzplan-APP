@@ -205,6 +205,7 @@ async function eintragDialog(b, schnellbuttons, istNeu) {
     b.wert = Number(wert.value);
     b.zeitpunkt = new Date(zeit.value).toISOString(); // Eingabe ist Ortszeit
     b.text = text.value.trim();
+    delete b.sammel; // von Hand bearbeitet: jetzt ein eigener Eintrag
     if (istNeu) b.id = db.neueId();
     await db.speichereBeobachtung(b);
     toast(istNeu ? 'Eintrag gespeichert.' : 'Änderung gespeichert.');

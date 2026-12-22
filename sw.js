@@ -39,6 +39,7 @@ const DATEIEN = [
   './js/views/uebersicht.js',
   './js/views/leistung.js',
   './js/views/noten.js',
+  './js/views/aufrufen.js',
   './js/views/schuljahr.js',
   './js/views/versionen.js',
   './js/views/sperre.js',

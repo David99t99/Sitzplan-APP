@@ -14,7 +14,7 @@
 // Spalten und Zeilen (Gänge) schmal gezeichnet. Nebeneinander liegende Tafel-
 // oder Lehrertisch-Felder verschmelzen zu einem beschrifteten Block.
 
-import { state, app, aktuelleKlasse } from '../state.js';
+import { state, app, aktuelleKlasse, bezugsTag } from '../state.js';
 import * as db from '../db.js';
 import { el, toast, tipp, avatar, kurznamen, vollerName, zeigeDialog } from '../util/ui.js';
 import { icon } from '../util/icons.js';
@@ -23,7 +23,8 @@ import {
   platzieren, freigeben, aufraeumen, zufaelligVerteilen,
 } from '../util/raster.js';
 import { ziehbarMachen, warGeradeGezogen } from '../util/ziehen.js';
-import { zeitraumGrenzen, istAbwesend, istPasst, ABWESEND, LEISTUNG } from '../util/beobachtung.js';
+import { zeitraumGrenzen, istAbwesend, istPasst, langeOhneMitarbeit, ABWESEND, LEISTUNG } from '../util/beobachtung.js';
+import { aufrufenDialog, lueckenDialog } from './aufrufen.js';
 import { oeffneSchnellmenue } from './schnellmenue.js';
 import { versionSpeichernDialog } from './versionen.js';
 import { stundenBeginn } from '../util/zeit.js';
@@ -46,24 +47,30 @@ export async function zeichnePlan(container) {
   // plan = wer sitzt wo (gehört der Klasse), raum = wo die Plätze sind (gilt für alle Klassen im Raum)
   // schule = Stundenzeiten für "3. Stunde · noch 12 Min" (oder null),
   // stundenplan + faecher = welches Fach diese Klasse heute in welcher Stunde hat
-  const [plan, raum, personen, heuteGeladen, schule, stundenplan, faecher] = await Promise.all([
+  const [plan, raum, personen, schuljahr, schule, stundenplan, faecher, lueckeWochen] = await Promise.all([
     db.ladeAktuellenPlan(klasse.id),
     db.ladeRaum(klasse.raumId),
     db.ladePersonen(klasse.id),
-    db.ladeBeobachtungenKlasse(klasse.id, zeitraumGrenzen('heute').ab),
+    db.ladeBeobachtungenKlasse(klasse.id, zeitraumGrenzen('schuljahr', bezugsTag()).ab),
     db.ladeSchule(klasse.schuleId),
     db.ladeStundenplan(),
     db.ladeFaecher(),
+    db.ladeEinstellung('lueckeWochen', 3),
   ]);
   // Heutige Einträge nach Person sortiert: Map personId -> [Einträge].
   // Leistungskontrollen gehören nicht dazu (keine Zähler am Platz, nicht in "Diese Stunde löschen").
-  const heuteAlle = heuteGeladen.filter((b) => b.kategorie !== LEISTUNG);
+  const tagesbeginn = zeitraumGrenzen('heute').ab;
+  const heuteAlle = schuljahr.filter((b) => b.kategorie !== LEISTUNG && b.zeitpunkt >= tagesbeginn);
   const heute = new Map();
   for (const b of heuteAlle) {
     if (!heute.has(b.personId)) heute.set(b.personId, []);
     heute.get(b.personId).push(b);
   }
   const bearbeiten = state.modus === 'bearbeiten';
+  // Wer lange keinen Mitarbeitseintrag hatte (heute Abwesende nicht, bei ihnen geht es gerade nicht)
+  const luecken = bearbeiten || klasse.archiviert ? []
+    : langeOhneMitarbeit(personen, schuljahr, lueckeWochen).filter((l) => !istAbwesend(heute.get(l.person.id)));
+  const lange = new Set(luecken.map((l) => l.person.id));
   const personNachId = new Map(personen.map((p) => [p.id, p]));
   const namen = kurznamen(personen);
 
@@ -114,6 +121,18 @@ export async function zeichnePlan(container) {
     ),
     el('div', { class: 'plan-info' },
       el('p', { class: 'unterzeile wachsen' + (gewaehlt ? ' akzent' : '') }, bearbeiten ? info : stundeInfo(schule, ort, abwesend, faecherHeute(klasse, stundenplan, faecher))),
+      luecken.length ? el('button', {
+        class: 'knopf klein plan-knopf lange',
+        title: 'Lange kein Mitarbeitseintrag',
+        'aria-label': `${luecken.length} SuS lange ohne Mitarbeitseintrag`,
+        onclick: () => lueckenDialog(luecken, lueckeWochen, heute),
+      }, icon('uhr'), el('span', {}, String(luecken.length), el('span', { class: 'nur-breit', text: ' ohne Eintrag' }))) : null,
+      !bearbeiten && personen.length > 0 ? el('button', {
+        class: 'knopf klein plan-knopf',
+        title: 'Zufällig jemanden aufrufen (ohne Abwesende)',
+        'aria-label': 'Zufällig jemanden aufrufen',
+        onclick: () => aufrufenDialog(personen.filter((p) => !istAbwesend(heute.get(p.id)))),
+      }, icon('wuerfel'), el('span', { class: 'nur-breit', text: 'Aufrufen' })) : null,
       !bearbeiten && personen.length > 0 ? alleKnopf() : null,
       sichtKnopf(),
     ),
@@ -280,10 +299,11 @@ export async function zeichnePlan(container) {
     } else {
       const zaehler = marken(person.id);
       if (zaehler) feld.append(zaehler);
+      if (lange.has(person.id)) feld.append(el('span', { class: 'lange-marke', title: 'Lange kein Mitarbeitseintrag' }, icon('uhr')));
       // Am Laptop auch mit Tab + Enter erreichbar
       feld.setAttribute('role', 'button');
       feld.setAttribute('tabindex', '0');
-      feld.setAttribute('aria-label', vollerName(person));
+      feld.setAttribute('aria-label', vollerName(person) + (lange.has(person.id) ? ', lange kein Mitarbeitseintrag' : ''));
       feld.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sitzAntippen(key); }
       });

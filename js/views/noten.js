@@ -15,8 +15,8 @@ export async function zeichneNoten(container) {
   const klasse = aktuelleKlasse();
   const bezug = bezugsTag();
   const sj = schuljahrVon(bezug);
-  // Ohne eigene Wahl: das laufende Semester
-  const zeit = state.notenZeit ?? (fuerDatum(bezug.toISOString()) < semester2Beginn(sj) ? 'sem1' : 'sem2');
+  // Ohne eigene Wahl: das laufende Semester (im Archiv das ganze Schuljahr)
+  const zeit = state.notenZeit ?? (klasse.archiviert ? 'schuljahr' : fuerDatum(bezug.toISOString()) < semester2Beginn(sj) ? 'sem1' : 'sem2');
   const zeitName = `${ZEITEN.find(([id]) => id === zeit)[1]} ${schuljahrText(sj)}`;
   const notenKey = `${sj}-${zeit}`; // unter diesem Schlüssel steht die eigene Note in person.noten
   const { ab, bis } = zeitraumGrenzen(zeit, bezug);
@@ -174,6 +174,7 @@ async function gewichtungDialog(klasse, einst, arten, schnellbuttons) {
   // ---------- Was + / ✓ / − zählt, Schnellbuttons, Notenschlüssel ----------
   const note = (wert) => zahl(wert, { min: 1, max: 5 });
   const [plus, passt, minus] = [note(einst.plus), note(einst.passt), note(einst.minus)];
+  const sammel = el('input', { type: 'checkbox', checked: einst.sammel });
   const buttons = schnellbuttons.filter((s) => !s.geloescht && s.wert !== 0)
     .map((s) => [s, el('input', { type: 'checkbox', checked: einst.buttons.includes(s.id) })]);
   const schluessel = einst.schluessel.map((g) => zahl(g));
@@ -193,8 +194,10 @@ async function gewichtungDialog(klasse, einst, arten, schnellbuttons) {
       arten.size ? null : el('p', { class: 'hinweis', text: 'Tests, Heftkontrollen usw. erscheinen hier, sobald du in diesem Zeitraum eine Leistungskontrolle eingetragen hast.' }),
       el('h3', { text: 'Mitarbeit: welche Note zählt …' }),
       el('div', { class: 'feld-reihe drei' }, feld('+', plus), feld('✓ (passt)', passt), feld('−', minus)),
-      buttons.length ? el('div', { class: 'gewichte' }, buttons.map(([s, haken]) => el('label', { class: 'haken' }, haken,
-        el('span', { text: `„${s.name}“ zählt als Mitarbeit ${s.wert > 0 ? '+' : '−'}` })))) : null,
+      el('div', { class: 'gewichte' },
+        el('label', { class: 'haken' }, sammel, el('span', { text: '✓ aus „Mitarbeit für alle“ zählt mit' })),
+        buttons.map(([s, haken]) => el('label', { class: 'haken' }, haken,
+        el('span', { text: `„${s.name}“ zählt als Mitarbeit ${s.wert > 0 ? '+' : '−'}` })))),
       el('h3', { text: 'Punkte und Prozent: ab wie viel Prozent' }),
       el('div', { class: 'feld-reihe vier' }, schluessel.map((e, i) => feld(`Note ${i + 1}`, e))),
       el('label', { class: 'haken' }, fuerAlle, el('span', { text: 'Für alle meine Klassen verwenden' })),
@@ -208,6 +211,7 @@ async function gewichtungDialog(klasse, einst, arten, schnellbuttons) {
     mitarbeit,
     arten: { ...einst.arten, ...neueArten }, // Arten, die es in diesem Zeitraum nicht gibt, behalten ihr Gewicht
     plus: Number(plus.value), passt: Number(passt.value), minus: Number(minus.value),
+    sammel: sammel.checked,
     buttons: buttons.filter(([, haken]) => haken.checked).map(([s]) => s.id),
     schluessel: schluessel.map((e) => Number(e.value)),
   };

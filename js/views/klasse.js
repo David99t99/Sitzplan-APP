@@ -94,6 +94,7 @@ export async function zeichneKlasse(container) {
     await semesterKarte(),
     await sicherungKarte(),
     await autoBackupKarte(),
+    await lueckenKarte(),
     await schnellbuttonsKarte(),
     await pinKarte(app.neuZeichnen),
     await speicherInfo(),
@@ -260,6 +261,23 @@ export async function backupEinspielen() {
   if (ergebnis !== 'ok') return;
   await db.alleDatenErsetzen(backup.daten);
   location.reload(); // App mit den neuen Daten neu starten
+}
+
+// Ab wann markiert der Sitzplan, wer lange keinen Mitarbeitseintrag hatte?
+async function lueckenKarte() {
+  const wahl = el('select', {
+    onchange: async (e) => {
+      await db.speichereEinstellung('lueckeWochen', Number(e.target.value));
+      toast('Gespeichert.');
+    },
+  }, [[2, 'nach 2 Unterrichtswochen'], [3, 'nach 3 Unterrichtswochen'], [4, 'nach 4 Unterrichtswochen'],
+    [6, 'nach 6 Unterrichtswochen'], [0, 'nie']].map(([w, t]) => el('option', { value: w, text: t })));
+  wahl.value = String(await db.ladeEinstellung('lueckeWochen', 3));
+  return el('div', { class: 'karte' },
+    kartenKopf('uhr', 'Lange kein Mitarbeitseintrag'),
+    el('p', { class: 'hinweis', text: 'Im Unterricht bekommt eine Uhr am Platz, wer schon länger kein eigenes +, ✓ oder − hat. „Mitarbeit für alle“ zählt dabei nicht, Ferienwochen auch nicht.' }),
+    feld('Markieren', wahl),
+  );
 }
 
 // Schnellbuttons im Schnellmenü konfigurieren (gelten für alle Klassen)

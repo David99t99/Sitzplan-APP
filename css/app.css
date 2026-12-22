@@ -27,6 +27,7 @@
   --negativ-hell: #fde8e6;
   --neutral: #6b7280;
   --gefahr: #c62828;
+  --lange: #b45309;          /* lange kein Mitarbeitseintrag */
 
   /* Raum */
   --sitz: #e6e9ef;
@@ -68,6 +69,7 @@
     --negativ-hell: #3a1a18;
     --neutral: #8b93a1;
     --gefahr: #d23b36;
+    --lange: #f5a742;
 
     --sitz: #1d2128;
     --sitz-rand: #414956;
@@ -422,7 +424,7 @@ h3 {
 .knopf.alle-passt { flex: none; color: var(--akzent); }
 .alle-wort { display: inline-block; }
 @media (max-width: 999px) {
-  .alle-passt .nur-breit { display: none; }
+  .alle-passt .nur-breit, .plan-knopf .nur-breit { display: none; }
   .alle-wort::first-letter { text-transform: uppercase; }
 }
 /* Am Handy nur das Symbol zum Drehen, damit die Stunde und "✓ Alle" daneben Platz haben */
@@ -1591,3 +1593,14 @@ body.gesperrt #kopf, body.gesperrt #inhalt, body.gesperrt #navi { visibility: hi
 /* ------------------------------------------------------------ Schuljahreswechsel und Archiv */
 .lk-liste.kurz { max-height: max(160px, calc(90dvh - 470px)); }
 .lk-person input[type="checkbox"] { width: 22px; min-height: 0; height: 22px; padding: 0; accent-color: var(--akzent); }
+
+/* ------------------------------------------------------------ Aufrufen, lange kein Eintrag */
+.plan-knopf { flex: none; }
+.plan-knopf.lange, .lange-marke { color: var(--lange); }
+.lange-marke { position: absolute; right: 3px; bottom: 3px; display: flex; pointer-events: none; }
+.zelle .lange-marke .icon { width: max(12px, calc(var(--zelle) * .17)); height: max(12px, calc(var(--zelle) * .17)); stroke-width: 2.6; }
+.dialog.aufruf { width: min(94vw, 420px); }
+.aufruf-inhalt { display: flex; flex-direction: column; gap: 18px; }
+.aufruf-person { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.aufruf-person .avatar { width: 170px; }
+.aufruf-person strong { font-size: 1.7rem; line-height: 1.2; }

@@ -17,6 +17,7 @@ export const NOTEN_STANDARD = {
   mitarbeit: 2,                         // Gewicht der Mitarbeit
   arten: { schularbeit: 3, test: 2 },   // Gewicht je Art der Leistungskontrolle (klein geschrieben), sonst 1
   plus: 1, passt: 3, minus: 5,          // welche Note + / ✓ / − bei der Mitarbeit zählen
+  sammel: true,                         // zählt "Mitarbeit für alle" mit?
   buttons: [],                          // Schnellbuttons (ids), die zur Mitarbeit zählen
   schluessel: [87.5, 75, 62.5, 50],     // ab so viel Prozent gibt es 1, 2, 3, 4
 };
@@ -76,7 +77,9 @@ export function notenvorschlag(eintraege, einst, schnellbuttons) {
   const arten = new Map(); // Schlüssel -> [Noten]
   const unklar = [];
   for (const b of eintraege) {
-    if (b.kategorie === 'mitarbeit') mitarbeit.push(wertNote(b.wert));
+    if (b.kategorie === 'mitarbeit') {
+      if (!b.sammel || einst.sammel) mitarbeit.push(wertNote(b.wert));
+    }
     else if (zaehlt.has(b.kategorie) && b.wert !== 0) mitarbeit.push(wertNote(b.wert));
     else if (b.kategorie === LEISTUNG) {
       const key = artSchluessel(b.art);
